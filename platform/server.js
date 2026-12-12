@@ -13,6 +13,9 @@ import { mkdirSync, rmSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { convert } from "./media.js";
+import { createSoundSticker } from "../src/converter.js";
+import { packSticker } from "../src/sticker-package.js";
+import { installGoogle } from "./google.js";
 
 const TOOL_META = {
   qr: {
@@ -101,6 +104,10 @@ export function createPlatformApp({
   archiveDir = process.env.ARCHIVE_DIR || "archive-data",
   adminPassword = process.env.ADMIN_PASSWORD,
   siteUrl = process.env.SITE_URL || "",
+  preview = false,
+  google = { id: process.env.GOOGLE_CLIENT_ID, secret: process.env.GOOGLE_CLIENT_SECRET },
+  botToken = process.env.BOT_TOKEN || "",
+  groupUrl = process.env.WHATSAPP_GROUP_URL || "",
 } = {}) {
   const app = express();
   if (process.env.TRUST_PROXY) {
@@ -129,6 +136,15 @@ CREATE TABLE IF NOT EXISTS items(list TEXT,clip TEXT,PRIMARY KEY(list,clip));
 CREATE TABLE IF NOT EXISTS votes(day TEXT,a TEXT,b TEXT,winner TEXT,uid TEXT,ip TEXT,time INTEGER,question TEXT,UNIQUE(day,a,b,uid),UNIQUE(day,a,b,ip));
 CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,uid TEXT,clip TEXT,reason TEXT,done INTEGER DEFAULT 0,UNIQUE(uid,clip));
 CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY,json TEXT);
+CREATE TABLE IF NOT EXISTS covers(uid TEXT PRIMARY KEY,theme TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sticker_assets(clip TEXT PRIMARY KEY,payload TEXT NOT NULL,sound INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS delete_sticker_asset AFTER DELETE ON clips
+BEGIN DELETE FROM sticker_assets WHERE clip=OLD.id; END;
+CREATE TABLE IF NOT EXISTS group_posts(clip TEXT PRIMARY KEY,time INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS delete_group_post AFTER DELETE ON clips
+BEGIN DELETE FROM group_posts WHERE clip=OLD.id; END;
+CREATE INDEX IF NOT EXISTS vote_history ON votes(uid,time DESC);
+CREATE INDEX IF NOT EXISTS match_results ON votes(a,b,winner);
 CREATE INDEX IF NOT EXISTS event_target ON events(target,kind);
 CREATE INDEX IF NOT EXISTS events_uid_kind ON events(uid,kind);
 CREATE INDEX IF NOT EXISTS vote_winner ON votes(winner);
@@ -142,8 +158,12 @@ CREATE INDEX IF NOT EXISTS items_clip ON items(clip);
 CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
 `);
 
-  const config = () =>
-    JSON.parse(one("select json from settings where id=1")?.json || "{}");
+  const groupPattern = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/;
+  const defaultGroup = groupPattern.test(groupUrl) ? groupUrl : "";
+  const config = () => {
+    const settings = JSON.parse(one("select json from settings where id=1")?.json || "{}");
+    return { ...settings, group: settings.group || defaultGroup };
+  };
 
   const adminKey = adminPassword || randomBytes(18).toString("hex");
   if (!adminPassword && process.env.NODE_ENV !== "test") {
@@ -173,7 +193,7 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
   };
   const profile = (id) =>
     one(
-      "select id,name,avatar,verified,(select count(*) from events where kind='follow' and target=users.id) followers from users where id=? and name is not null and blocked=0",
+      "select id,name,avatar,verified,(select theme from covers where uid=users.id) theme,(select count(*) from events where kind='follow' and target=users.id) followers from users where id=? and name is not null and blocked=0",
       id,
     );
 
@@ -219,8 +239,13 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
   app.disable("x-powered-by");
 
   app.use((req, res, next) => {
+    if (req.socket.localAddress === "127.0.0.1" && !siteUrl && !process.env.TRUST_PROXY) {
+      check(["localhost", "127.0.0.1"].includes(req.hostname), "Geçersiz sunucu adı.");
+    }
     res.set({
       "X-Content-Type-Options": "nosniff",
+      "Cross-Origin-Resource-Policy": "same-origin",
+      "Cross-Origin-Opener-Policy": "same-origin",
       "Referrer-Policy": "strict-origin-when-cross-origin",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
       "Content-Security-Policy":
@@ -252,6 +277,7 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
           "Disallow: /action/",
           "Disallow: /upload/",
           "Disallow: /download/",
+          "Disallow: /bot/",
           "Disallow: /api/",
           `Sitemap: ${origin}/sitemap.xml`,
           "",
@@ -317,27 +343,44 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
   app.use(
     express.static(path.resolve("platform/web"), {
       index: false,
-      maxAge: "1h",
+      maxAge: 0,
     }),
   );
   app.get("/qr.js", (_req, res) => {
     res.set("Cache-Control", "public, max-age=86400");
     res.sendFile(path.resolve("node_modules/qrcode-generator/dist/qrcode.js"));
   });
+  app.use((req, res, next) => {
+    if (req.method === "POST") {
+      check(req.get("X-Platform") === "1");
+      const origin = req.get("origin");
+      check(!origin || origin === originOf(req));
+      check(!req.get("sec-fetch-site") || req.get("sec-fetch-site") === "same-origin");
+      limit(req.ip, 150);
+    }
+    next();
+  });
   app.use(express.json({ limit: "160kb" }));
+
+  const sessionDigest = token => createHash("sha256").update(token).digest("hex");
+  // Preserve active sessions from versions that stored the UUID directly.
+  for (const { token } of all("select token from sessions where length(token)=36")) {
+    run("update sessions set token=? where token=?", sessionDigest(token), token);
+  }
 
   function setSessionCookie(req, res, uid, isAdmin = false) {
     const token = uuid();
+    const digest = sessionDigest(token);
     const ttl = isAdmin ? 8 * 3600000 : 30 * 86400000;
     if (req.token) run("delete from sessions where token=?", req.token);
     run(
       "insert into sessions values(?,?,?,?)",
-      token,
+      digest,
       uid,
       Date.now() + ttl,
       +isAdmin,
     );
-    req.token = token;
+    req.token = digest;
     res.cookie("sid", token, {
       httpOnly: true,
       sameSite: "lax",
@@ -358,11 +401,8 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
 
   // Oturum çözümleme (stateless GET — crawler'lar için misafir satırı açmaz)
   app.use((req, res, next) => {
-    if (req.method === "POST") {
-      check(req.get("X-Platform") === "1");
-      limit(req.ip, 150);
-    }
-    req.token = req.headers.cookie?.match(/(?:^|; *)sid=([^;]+)/)?.[1] || "";
+    const cookie = req.headers.cookie?.match(/(?:^|; *)sid=([^;]+)/)?.[1];
+    req.token = cookie ? sessionDigest(cookie) : "";
     if (req.token) {
       const user = one(
         "select users.*,sessions.admin from sessions join users on users.id=uid where token=? and expires>?",
@@ -385,6 +425,9 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
   });
 
   const member = (req) => check(req.user?.name, "Önce üye girişi yapın.", 401);
+  const googleEnabled = installGoogle(app, {
+    google, siteUrl, originOf, limit, db, one, run, setSessionCookie,
+  });
   const admin = (req) => check(req.user?.admin, "Yönetici yetkisi gerekli.", 403);
 
   app.get("/media/:id/:type", (req, res) => {
@@ -405,9 +448,88 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
     check(existsSync(filePath), "Medya dosyası bulunamadı.", 404);
     res.set(
       "Cache-Control",
-      isPublic ? "public, max-age=604800, immutable" : "private, no-store",
+      isPublic ? "public, no-cache" : "private, no-store",
     );
     res.sendFile(filePath);
+  });
+
+  const preparing = new Map();
+  async function prepareSticker(id, sourceHasAudio) {
+    if (preparing.has(id)) return preparing.get(id);
+    check(preparing.size < 2, "Sticker işleme sırası dolu. Tekrar deneyin.", 429);
+    const pending = createSoundSticker({
+      filePath: path.join(root, id + ".mp4"),
+      packName: "Stickerpop",
+      publisher: "Stickerpop",
+    }).then(media => {
+      check(!sourceHasAudio || media.hasAudio, "Seçilen bölümde ses işlenemedi.", 422);
+      return { payload: packSticker(media), sound: Number(media.hasAudio) };
+    }).catch(err => {
+      if (err.status) throw err;
+      throw Object.assign(new Error("Sticker hazırlanamadı. Daha kısa bir bölüm seçin."), {status:422});
+    }).finally(() => preparing.delete(id));
+    preparing.set(id, pending);
+    return pending;
+  }
+  function saveSticker(id, asset) {
+    run("insert or ignore into sticker_assets values(?,?,?)", id, asset.payload, asset.sound);
+  }
+
+  app.get("/sound/:id", async (req, res) => {
+    limit(req.ip + "sound", 60, 600000);
+    const { id } = req.params;
+    const accessible = () => {
+      const c = clip(id);
+      check(c && (c.status === "Yayında" || c.owner === req.user?.id || req.user?.admin), "Sticker bulunamadı.", 404);
+      return c;
+    };
+    let c = accessible();
+    let asset = one("select payload from sticker_assets where clip=?", id);
+    if (!asset) {
+      asset = await prepareSticker(id);
+      c = accessible();
+      saveSticker(id, asset);
+    }
+    res.set("Cache-Control", "private, no-store");
+    if (c.status === "Yayında") {
+      run("insert or ignore into events values('download',?,?,?)", req.user?.id || anonIdForIp(req.ip), id, Date.now());
+    }
+    res.attachment(slugify(c.title) + ".stickerpop").type("application/octet-stream").send(asset.payload);
+  });
+
+  // WhatsApp grup botu: yayındaki stickerları bir kez gruba gönderir.
+  const botDigest = botToken.length >= 24 && createHash("sha256").update(botToken).digest();
+  const bot = (req) => {
+    const given = req.get("authorization")?.match(/^Bearer (.+)$/)?.[1] || "";
+    const digest = createHash("sha256").update(given).digest();
+    check(botDigest && timingSafeEqual(digest, botDigest), "Bot yetkisi yok.", 401);
+  };
+  app.get("/bot/queue", (req, res) => {
+    bot(req);
+    res.set("Cache-Control", "no-store");
+    res.json(all(
+      `select c.id,c.title from clips c where c.status='Yayında'
+       and not exists(select 1 from group_posts where clip=c.id)
+       order by c.published limit 20`,
+    ));
+  });
+  app.get("/bot/sticker/:id", async (req, res) => {
+    bot(req);
+    const { id } = req.params;
+    live(id);
+    let asset = one("select payload from sticker_assets where clip=?", id);
+    if (!asset) {
+      asset = await prepareSticker(id);
+      live(id);
+      saveSticker(id, asset);
+    }
+    res.set("Cache-Control", "no-store").type("application/json").send(asset.payload);
+  });
+  app.post("/bot/posted/:id", (req, res) => {
+    bot(req);
+    live(req.params.id);
+    run("insert or ignore into group_posts values(?,?)", req.params.id, Date.now());
+    res.json({ ok: true });
   });
 
   app.get("/download/:id", (req, res) => {
@@ -462,7 +584,7 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
             400,
           );
         }
-        const { duration, hash } = await convert(req.file, target, mode);
+        const { duration, hash, hasAudio } = await convert(req.file, target, mode, b);
         if (mode !== "archive") {
           return res.download(target, (err) => {
             rmSync(target, { force: true });
@@ -476,8 +598,12 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
           "Bu video zaten yüklenmiş.",
           409,
         );
+        const asset = await prepareSticker(id, hasAudio);
         const actor = ensureUser(req, res);
-        run(
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          check(!one("select id from clips where hash=?", hash), "Bu bölüm zaten yüklenmiş.", 409);
+          run(
           "insert into clips(id,owner,title,description,nick,category,tags,duration,hash,created) values(?,?,?,?,?,?,?,?,?,?)",
           id,
           actor.id,
@@ -489,13 +615,20 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
           duration,
           hash,
           Date.now(),
-        );
+          );
+          saveSticker(id, asset);
+          db.exec("COMMIT");
+        } catch (err) {
+          db.exec("ROLLBACK");
+          throw err;
+        }
         log("info", "clip_uploaded", { id, owner: actor.id, duration });
-        res.json({ id });
+        res.json({ id, duration, hasAudio: !!asset.sound });
       } catch (err) {
         rmSync(target, { force: true });
         rmSync(target + ".webp", { force: true });
-        throw Object.assign(err, { status: err.status || 400 });
+        if (err.status || err.code) throw err;
+        throw Object.assign(err, { status: 400 });
       } finally {
         if (req.file) rmSync(req.file.path, { force: true });
       }
@@ -503,6 +636,8 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
   );
 
   const countsSql = `select c.id,c.title,c.description,c.nick,c.category,c.tags,c.duration,c.featured,c.promoted,c.published,u.name,u.verified,case when u.name is not null then u.id end creator,
+(select sound from sticker_assets where clip=c.id) hasAudio,
+exists(select 1 from group_posts where clip=c.id) inGroup,
 (select count(*) from events where target=c.id and kind='like') likes,
 (select count(*) from events where target=c.id and kind='view') views,
 (select count(*) from events where target=c.id and kind='download') downloads,
@@ -612,6 +747,8 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
       id,
       name,
       admin: isAdmin,
+      googleEnabled: googleEnabled(req),
+      preview,
       settings: config(),
       clips: all(countsSql, uid),
       lists,
@@ -625,10 +762,9 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
           ).map((r) => r.target)
         : [],
       voted: all(
-        "select a,b from votes where day=? and (uid=? or ip=?)",
+        "select a,b,winner from votes where day=? and uid=? order by time",
         today,
         uid,
-        req.ip,
       ),
     });
   });
@@ -661,10 +797,17 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
   app.get("/manage/backup", (req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     admin(req);
+    limit(req.user.id + "backup", 3, 60000);
     const snapName = `stickerpop-backup-${day()}.db`;
     const snapPath = path.join(root, `backup-${uuid()}.db`);
     try {
       db.exec(`VACUUM INTO '${snapPath.replaceAll("'", "''")}'`);
+      const snapshot = new DatabaseSync(snapPath);
+      try {
+        snapshot.exec("PRAGMA secure_delete=ON; DELETE FROM sessions; VACUUM;");
+      } finally {
+        snapshot.close();
+      }
       log("info", "db_backup_downloaded", { uid: req.user.id });
       res.download(snapPath, snapName, (err) => {
         rmSync(snapPath, { force: true });
@@ -743,6 +886,10 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
     } else if (op === "logout") {
       if (req.token) run("delete from sessions where token=?", req.token);
       res.clearCookie("sid");
+    } else if (op === "cover") {
+      member(req);
+      check(["mint", "orbit", "sunset", "comic"].includes(b.theme), "Geçersiz kapak.", 400);
+      run("insert or replace into covers values(?,?)", req.user.id, b.theme);
     } else if (op === "avatar") {
       member(req);
       check(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,120000}$/.test(b.avatar));
@@ -800,6 +947,42 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
         "Bu eşleşmeye bugün oy verildi.",
         409,
       );
+      const votesWinner =
+        one(
+          "select count(*) n from votes where a=? and b=? and winner=?",
+          a,
+          c,
+          id,
+        )?.n || 0;
+      const votesOther =
+        one(
+          "select count(*) n from votes where a=? and b=? and winner=?",
+          a,
+          c,
+          b.other,
+        )?.n || 0;
+      const total = votesWinner + votesOther;
+      const pctWinner = total ? Math.round((votesWinner * 100) / total) : 50;
+      let streak = 0;
+      const rounds = db.prepare(
+        `select v.winner,
+          (select sum(case when t.winner=v.winner then 1 else -1 end)
+           from votes t where t.a=v.a and t.b=v.b and t.time<=v.time) margin
+         from votes v where v.uid=? order by v.time desc, v.rowid desc`
+      );
+      for (const round of rounds.iterate(req.user.id)) {
+        if (round.winner !== id || round.margin <= 0) break;
+        streak++;
+      }
+      return res.json({
+        ok: true,
+        streak,
+        winner: id,
+        other: b.other,
+        votes: { [id]: votesWinner, [b.other]: votesOther },
+        percent: { [id]: pctWinner, [b.other]: 100 - pctWinner },
+        total,
+      });
     } else if (["report", "suggest"].includes(op)) {
       limit(req.ip + "report", 10, 3600000);
       if (op === "report") live(id);
@@ -902,11 +1085,17 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
           "categories",
           "tags",
           "channel",
+          "group",
           "ad",
           "link",
         ]) {
           settings[k] = field(b[k], 500);
         }
+        check(
+          !settings.group || groupPattern.test(settings.group),
+          "Grup için https://chat.whatsapp.com/... davet bağlantısı girin.",
+          400,
+        );
         for (const k of ["channel", "link"]) {
           check(
             !settings[k] || /^https:\/\//i.test(settings[k]),
@@ -978,14 +1167,16 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
 
     return {
       status,
-      html: `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${fullTitle}</title><meta name="description" content="${fullDesc}">${headExtras}<link rel="stylesheet" href="/style.css"><script defer src="/qr.js"></script><script defer src="/app.js"></script></head><body><header></header><main>${ssrBody || `<h1>${fullTitle}</h1><p>${fullDesc}</p>`}</main><dialog></dialog><aside role="status"></aside></body></html>`,
+      html: `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${fullTitle}</title><meta name="description" content="${fullDesc}">${headExtras}<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/motion.css"><script defer src="/qr.js"></script><script type="module" src="/app.js"></script></head><body><header></header><main data-status="${status}">${ssrBody || `<h1>${fullTitle}</h1><p>${fullDesc}</p>`}</main><dialog></dialog><aside role="status"></aside></body></html>`,
     };
   }
 
   app.get(/.*/, (req, res) => {
     const parts = req.path.split("/").filter(Boolean);
     const [page = "", rawId = ""] = parts;
-    const id = decodeURIComponent(rawId);
+    let id;
+    try { id = decodeURIComponent(rawId); }
+    catch { return res.status(400).send("Geçersiz adres."); }
     const origin = originOf(req);
     const settings = config();
     const siteName = settings.title || "Stickerpop";
@@ -1143,7 +1334,7 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
       const isPublic = !!item.public;
       res.set(
         "Cache-Control",
-        isPublic ? "public, max-age=120" : "private, no-store",
+        isPublic ? "public, no-cache" : "private, no-store",
       );
       const out = renderHtml({
         req,
@@ -1282,6 +1473,7 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
   });
 
   app.use((err, req, res, _next) => {
+    if (res.headersSent) return _next(err);
     const status = err instanceof multer.MulterError ? 400 : err.status || 500;
     if (status === 500) {
       log("error", "unhandled_error", {
@@ -1291,8 +1483,9 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
       });
     }
     const msg =
-      status === 500
+      status >= 500
         ? "İşlem tamamlanamadı."
+        : err.type === "entity.parse.failed" ? "Geçersiz JSON."
         : err instanceof multer.MulterError
           ? "Dosya sınırı 32 MB."
           : err.message;
@@ -1307,6 +1500,7 @@ const isMain =
   path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
 if (isMain) {
+  if (existsSync(".env")) process.loadEnvFile(".env");
   const port = Number(process.env.ARCHIVE_PORT || 3040);
   const host = process.env.HOST || "127.0.0.1";
   const { app } = createPlatformApp();

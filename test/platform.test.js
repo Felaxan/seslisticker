@@ -6,6 +6,9 @@ import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { createPlatformApp } from "../platform/server.js";
+import { DatabaseSync } from "node:sqlite";
+import { unpackSticker } from "../src/sticker-package.js";
+import { probeMediaInfo } from "../src/converter.js";
 
 const execFile = promisify(execFileCb);
 
@@ -152,6 +155,13 @@ test("Stickerpop platformu uçtan uca SEO, güvenlik, yükleme, indirme, battle,
     // Unpublished media blocked for public, allowed for owner
     assert.equal((await fetch(`${base}/media/${clipA}/video`)).status, 403);
     assert.equal((await fetch(`${base}/download/${clipA}`)).status, 404);
+    assert.equal((await fetch(`${base}/sound/${clipA}`)).status, 404);
+    const prepared = await fetch(`${base}/sound/${clipA}`, {headers:{Cookie:guestCookie}});
+    assert.equal(prepared.status, 200);
+    assert.match(prepared.headers.get("content-disposition"), /\.stickerpop/);
+    const soundSticker = unpackSticker(await prepared.text());
+    assert.ok(soundSticker.isAnimated && soundSticker.hasAudio);
+    assert.equal(soundSticker.audioBuffer.toString("ascii",0,4), "OggS");
     assert.equal(
       (await fetch(`${base}/media/${clipA}/video`, { headers: { Cookie: guestCookie } })).status,
       200,
@@ -160,6 +170,8 @@ test("Stickerpop platformu uçtan uca SEO, güvenlik, yükleme, indirme, battle,
     // Upload second clip (for Battle)
     const formB = new FormData();
     formB.append("title", "Kedi Sesi");
+    formB.append("startSec", "0.4");
+    formB.append("endSec", "1.0");
     formB.append("category", "Tepki");
     formB.append("tags", "kedi");
     formB.append("consent", "1");
@@ -171,6 +183,17 @@ test("Stickerpop platformu uçtan uca SEO, güvenlik, yükleme, indirme, battle,
     });
     assert.equal(upB.status, 200);
     const { id: clipB } = await upB.json();
+    const trimmed = await probeMediaInfo(path.join(tmp, clipB + ".mp4"));
+    assert.ok(trimmed.hasAudio && Math.abs(trimmed.durationSec - 0.6) < 0.05);
+    const invalid = new FormData();
+    invalid.append("title", "Geçersiz aralık");
+    invalid.append("consent", "1");
+    invalid.append("startSec", "1.1");
+    invalid.append("endSec", "0.1");
+    invalid.append("file", new Blob([await fs.readFile(mp4A)]), "test.mp4");
+    assert.equal((await fetch(`${base}/upload/archive`, {
+      method: "POST", headers: { "X-Platform": "1" }, body: invalid,
+    })).status, 400);
 
     // 6. Guest registers account -> claims existing uploads
     const regRes = await fetch(`${base}/action/register`, {
@@ -184,6 +207,16 @@ test("Stickerpop platformu uçtan uca SEO, güvenlik, yükleme, indirme, battle,
     });
     assert.equal(regRes.status, 200);
     const userCookie = cookieFrom(regRes);
+    const coverRequest = (cookie, theme, origin = "https://stickerpop.example") =>
+      fetch(`${base}/action/cover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Platform": "1", Cookie: cookie, Origin: origin },
+        body: JSON.stringify({ theme }),
+      });
+    assert.equal((await coverRequest(guestCookie, "orbit")).status, 401);
+    assert.equal((await coverRequest(userCookie, "unknown")).status, 400);
+    assert.equal((await coverRequest(userCookie, "orbit", "https://other.example")).status, 403);
+    assert.equal((await coverRequest(userCookie, "orbit")).status, 200);
 
     // 7. Admin login & moderation
     const badAdmin = await fetch(`${base}/action/admin`, {
@@ -240,7 +273,8 @@ test("Stickerpop platformu uçtan uca SEO, güvenlik, yükleme, indirme, battle,
 
     const coverRes = await fetch(`${base}/media/${clipA}/cover`);
     assert.equal(coverRes.status, 200);
-    assert.match(coverRes.headers.get("cache-control") || "", /immutable/);
+    // Revalidate public covers so unpublishing takes effect on the next request.
+    assert.match(coverRes.headers.get("cache-control") || "", /no-cache/);
 
     const dlRes = await fetch(`${base}/download/${clipA}`);
     assert.equal(dlRes.status, 200);
@@ -263,6 +297,13 @@ test("Stickerpop platformu uçtan uca SEO, güvenlik, yükleme, indirme, battle,
       body: JSON.stringify({ id: clipA, other: clipB, question: "Hangisi daha komik?" }),
     });
     assert.equal(vote1.status, 200);
+    const vote1Data = await vote1.json();
+    assert.equal(vote1Data.ok, true);
+    assert.equal(vote1Data.winner, clipA);
+    assert.equal(vote1Data.total, 1);
+    assert.equal(vote1Data.streak, 1);
+    assert.equal(vote1Data.percent[clipA], 100);
+    assert.equal(vote1Data.percent[clipB], 0);
 
     const voteDup = await fetch(`${base}/action/vote`, {
       method: "POST",
@@ -309,7 +350,17 @@ test("Stickerpop platformu uçtan uca SEO, güvenlik, yükleme, indirme, battle,
     });
     assert.equal(adminBackup.status, 200);
     const dbBytes = Buffer.from(await adminBackup.arrayBuffer());
+    assert.equal(dbBytes.includes(Buffer.from(adminCookie.split("=")[1])), false);
     assert.equal(dbBytes.subarray(0, 15).toString("ascii"), "SQLite format 3");
+    const backupPath = path.join(tmp, "verify.db");
+    await fs.writeFile(backupPath, dbBytes);
+    const backup = new DatabaseSync(backupPath, { readOnly: true });
+    try {
+      assert.equal(backup.prepare("select count(*) n from sessions").get().n, 0);
+      assert.equal(backup.prepare("select theme from covers").get().theme, "orbit");
+    } finally {
+      backup.close();
+    }
 
     // 12. Video tool conversion (GIF)
     const gifForm = new FormData();

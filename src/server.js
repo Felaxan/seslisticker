@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import multer from 'multer';
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
 import { createSoundSticker } from './converter.js';
+import { unpackSticker } from './sticker-package.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -36,6 +37,19 @@ function normalizeTargetJid(rawTarget, bot) {
 
 export function createWebServer(bot, { port = 3030 } = {}) {
   const app = express();
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    const host = req.get('host');
+    if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host || '')) return res.sendStatus(403);
+    if (req.method === 'POST' && req.get('origin') !== 'http://' + host) return res.sendStatus(403);
+    res.set({
+      'Cache-Control': 'private, no-store',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      'X-Content-Type-Options': 'nosniff',
+    });
+    next();
+  });
   app.use(express.json({ limit: '2mb' }));
   app.use(express.static(path.resolve(__dirname, '../public'), { maxAge: 0 }));
 
@@ -69,6 +83,7 @@ export function createWebServer(bot, { port = 3030 } = {}) {
       const audioFile = req.files?.audio?.[0];
 
       if (!visualFile) {
+        if (audioFile) await fs.unlink(audioFile.path).catch(() => {});
         return res.status(400).json({ ok: false, error: 'Lütfen bir video veya görsel seçin.' });
       }
 
@@ -93,7 +108,13 @@ export function createWebServer(bot, { port = 3030 } = {}) {
         const publisher = req.body?.publisher || bot.settings.publisher;
         const emoji = req.body?.emoji || '🔊';
 
-        const media = await createSoundSticker({
+        const fromArchive = visExt.toLowerCase() === 'stickerpop';
+        if (fromArchive && (visualFile.size > 2600000 || audioFile || mute || startSec || durationSec)) {
+          throw new Error('Hazır sticker için kesme, sessize alma ve harici ses seçeneklerini kapatın. Dosya en fazla 2,6 MB olabilir.');
+        }
+        const media = fromArchive
+          ? unpackSticker(await fs.readFile(renamedVisual, 'utf8'))
+          : await createSoundSticker({
           filePath: renamedVisual,
           audioPath: !mute && renamedAudio ? renamedAudio : null,
           useVideoAudio: !mute && !renamedAudio,
@@ -140,7 +161,7 @@ export function createWebServer(bot, { port = 3030 } = {}) {
   );
 
   return new Promise((resolve, reject) => {
-    const server = app.listen(port, () => {
+    const server = app.listen(port, '127.0.0.1', () => {
       resolve({ app, server, url: `http://localhost:${port}` });
     });
     server.on('error', reject);

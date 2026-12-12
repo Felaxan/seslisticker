@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { DEFAULT_MAX_DURATION_SEC } from "../src/converter.js";
 const run = promisify(execFile);
 const FFMPEG = process.env.FFMPEG_BIN || "ffmpeg";
 const FFPROBE = process.env.FFPROBE_BIN || "ffprobe";
@@ -14,7 +15,7 @@ const flags = [
   "mov,matroska,webm",
 ];
 let busy = 0;
-export async function convert(file, target, mode = "archive") {
+export async function convert(file, target, mode = "archive", selection = {}) {
   if (busy >= 2) throw Error("İşlem sırası dolu. Biraz sonra tekrar deneyin.");
   busy++;
   try {
@@ -35,15 +36,41 @@ export async function convert(file, target, mode = "archive") {
     const video = streams.find(
       (s) => s.codec_type === "video" && !s.disposition?.attached_pic,
     );
-    const duration = Number(format.duration);
+    const sourceDuration = Number(format.duration);
     const limit = mode === "archive" ? 30 : 60;
     if (
       !video ||
       !format.format_name.split(",").includes(webm ? "webm" : "mov") ||
-      !(duration > 0 && duration <= limit) ||
+      !(sourceDuration > 0 && sourceDuration <= limit) ||
       !(video.width * video.height <= 9000000)
     )
       throw Error();
+    let start = 0;
+    let duration = sourceDuration;
+    const digest = createHash("sha256").update(bytes);
+    if (mode === "archive") {
+      start = Number(selection.startSec ?? 0);
+      const end = Number(
+        selection.endSec ??
+          Math.min(start + DEFAULT_MAX_DURATION_SEC, sourceDuration),
+      );
+      duration = Math.min(end, sourceDuration) - start;
+      if (
+        !Number.isFinite(start) ||
+        start < 0 ||
+        !Number.isFinite(end) ||
+        end > sourceDuration + 0.05 ||
+        duration < Math.min(0.5, sourceDuration) - 1e-6 ||
+        duration > DEFAULT_MAX_DURATION_SEC + 1e-6
+      ) {
+        throw Object.assign(
+          new Error("Geçerli bir aralık seçin (0,5–10 saniye)."),
+          { status: 400 },
+        );
+      }
+      if (start || duration < sourceDuration)
+        digest.update(`|${start.toFixed(3)}|${duration.toFixed(3)}`);
+    }
     const gif = mode === "gif";
     const width = gif ? 360 : mode === "compress" ? 480 : 720;
     const filter = `scale='min(iw,${width})':'min(ih,${width})':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=${gif ? 12 : 30}`;
@@ -83,6 +110,8 @@ export async function convert(file, target, mode = "archive") {
         "-xerror",
         "-i",
         file.path,
+        "-ss",
+        String(start),
         "-map",
         "0:" + video.index,
         "-map",
@@ -111,16 +140,21 @@ export async function convert(file, target, mode = "archive") {
           "-frames:v",
           "1",
           "-vf",
-          "scale=360:-2",
+          "thumbnail=n=30,scale=360:-2",
           "-quality",
           "76",
           target + ".webp",
         ],
         { timeout: 10000 },
       );
-    return { duration, hash: createHash("sha256").update(bytes).digest("hex") };
-  } catch {
+    return {
+      duration,
+      hash: digest.digest("hex"),
+      hasAudio: streams.some((s) => s.codec_type === "audio"),
+    };
+  } catch (err) {
     await rm(target, { force: true });
+    if (err.status === 400) throw err;
     throw Error(
       "Video işlenemedi. MP4, MOV veya WebM biçimini ve süre sınırını kontrol edin.",
     );

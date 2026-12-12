@@ -8,6 +8,47 @@ Node.js 24, FFmpeg ve FFprobe kurulu olmalı. Windows'ta `arsiv.bat` dosyasını
 
 Videolar ve SQLite veritabanı `archive-data/` altında saklanır. Yükleme sınırı video başına 32 MB ve 30 saniyedir. Videoları yönetimde “Yayında” olarak kaydedince arşivde görünürler. Misafirler yüklemelerini aynı tarayıcıda Hesabım sayfasından izleyebilir. Battle oylaması, takip ve koleksiyon oluşturma üyelik gerektirir.
 
+### Videodan sticker oluşturma
+
+Yükleme ekranında her video için sarı alanı taşıyın veya başlangıç ve bitiş saniyelerini girin. En fazla 10 saniyelik seçimi dinleyip gönderebilirsiniz. Yalnızca seçilen bölüm arşive kaydedilir. Ses kanalı olmayan videolar sessiz kalır.
+
+**Sticker indir** düğmesi Stüdyo için bir `.stickerpop` paketi verir. `baslat.bat` ile yerel Stüdyo’yu açın, paketi görsel alanında seçin, önizleyin ve hedef sohbeti seçerek gönderin. Hazır paketlerde kesme ve harici ses seçeneklerini kapalı bırakın.
+
+### WhatsApp sticker grubu
+
+Sesli stickerlar WhatsApp'a bir grup üzerinden ulaşır. Bot, yayına giren her stickerı gruba bir kez sesli olarak gönderir. Kullanıcı sitede **WhatsApp'ta al** düğmesiyle gruba katılır, stickera dokunur ve **Favorilere ekle**'yi seçer.
+
+1. Botun bağlı olduğu numarayla bir WhatsApp grubu açın. Davet bağlantısını kopyalayın.
+2. Yönetim → Site ayarları → **WhatsApp sticker grubu** alanına `https://chat.whatsapp.com/...` bağlantısını girin. Vercel test sürümünde veritabanı geçici olduğu için bağlantıyı `WHATSAPP_GROUP_URL` ortam değişkenine girin.
+3. En az 24 karakterlik rastgele bir anahtar seçin. Sitenin ortamına (Vercel'de proje ayarlarına) `BOT_TOKEN` olarak girin ve yeniden dağıtın.
+4. Botu çalıştıran bilgisayarda proje kökündeki `.env` dosyasına şunları ekleyin ve `baslat.bat` ile başlatın:
+
+```dotenv
+STICKERPOP_URL=https://stickerpop-test.vercel.app
+STICKERPOP_BOT_TOKEN=<sitedeki BOT_TOKEN ile aynı>
+STICKERPOP_GROUP=https://chat.whatsapp.com/...
+```
+
+Bot her dakika yeni stickerlara bakar. Bir turda en fazla 5 sticker gönderir ve aralarında 8 saniye bekler. Gönderilenler `group-posted.json` dosyasında tutulur, bu yüzden site veritabanı sıfırlansa da aynı sticker tekrar gönderilmez. Bot kapalıyken düğmede “Gruba ekleniyor” yazar. Bot açılınca bekleyen stickerlar gönderilir. Grup 1024 kişiyle sınırlıdır.
+
+### Google ile giriş
+
+[Google Cloud](https://console.cloud.google.com/auth/clients) üzerinde web uygulaması için OAuth istemcisi oluşturun. Yerel yönlendirme adresini `http://127.0.0.1:3040/auth/google/callback` olarak kaydedin. Tarayıcıda da aynı sunucu adını kullanın. Canlı sitede HTTPS adresinin sonuna `/auth/google/callback` ekleyin.
+
+Node.js 24 ile proje kökündeki Git dışında tutulan `.env` dosyasına aşağıdaki değerleri girip sunucuyu yeniden başlatın. Vercel'de aynı değişkenleri proje ayarlarına girip yeniden dağıtın. İstemci sırrını tarayıcı koduna koymayın.
+
+```dotenv
+SITE_URL=http://127.0.0.1:3040
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+```
+
+Google düğmesi iki bilgi de tanımlandığında görünür. İlk girişte rastgele bir profil adı oluşturulur. Mevcut parolalı kullanıcılar otomatik birleştirilmez.
+
+### Vercel test sürümü
+
+`node deploy/stage.mjs` ile yalnızca arşiv için gereken dosyaları `temp/stickerpop-test` altında hazırlayın. Bu dizinden dağıtım yapın. Sunucudaki SQLite ve videolar geçicidir. Farklı sunucu örnekleri verileri paylaşmaz. Testte dosya başına 4 MB sınırı uygulanır. Yerel WhatsApp bağlantısı ve yönetici parolası dağıtıma dahil edilmez.
+
 ## 🔊 WP Sesli Sticker Botu & Web Stüdyosu
 
 WhatsApp'taki videoları (veya bilgisayarınızdaki video/görsel + ses dosyalarını) WhatsApp'ın yeni **Sesli Çıkartma (Sound Sticker)** formatına (`512x512` Animasyonlu `WebP` + `EXIF 0x5741 sound-sha256` + `48kHz Opus` + `Protobuf Field 134`) çevirip doğrudan sohbete gönderen araç.

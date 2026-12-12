@@ -1,0 +1,417 @@
+/* Loaded only on the account route. */
+body {
+  --night: #121029;
+  --paper: #fffcf5;
+  background: #141039
+    radial-gradient(
+      ellipse at 72% 78%,
+      #7945ca 0,
+      #311966 37%,
+      #141039 66%,
+      #08091d 100%
+    )
+    fixed;
+  min-height: 100svh;
+  color: white;
+  isolation: isolate;
+}
+#cosmos {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+header,
+footer {
+  background: none;
+  border: 0;
+}
+nav,
+footer {
+  width: min(1320px, 91%);
+}
+nav {
+  height: 84px;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+nav .brand {
+  color: white;
+  margin-right: auto;
+  font-size: clamp(24px, 3vw, 36px);
+  text-shadow: 2px 3px var(--night);
+}
+nav .brand span {
+  color: var(--lemon);
+}
+.return-home,
+#sky-motion {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #b7a1ed;
+  background: #181139;
+  color: white;
+  border-radius: 30px;
+  height: 42px;
+  padding: 0 18px;
+  font-weight: 750;
+}
+#sky-motion {
+  width: 42px;
+  padding: 0;
+  font-size: 14px;
+}
+.return-home:hover,
+#sky-motion:hover {
+  color: var(--lemon);
+  border-color: currentColor;
+}
+footer {
+  padding: 14px 0;
+  color: #d8cdfa;
+  font-size: 14px;
+}
+footer span {
+  display: none;
+}
+footer:has(:only-child) {
+  display: none;
+}
+footer a:hover {
+  color: var(--lemon);
+}
+main[data-page="hesap"] {
+  width: min(1100px, 89%);
+  min-height: calc(100svh - 96px);
+  display: grid;
+  align-items: center;
+  padding: 36px 0 80px;
+}
+.account-layout {
+  margin: 0;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: auto 1fr;
+  gap: 12px clamp(38px, 7vw, 104px);
+  align-items: center;
+  color: var(--night);
+}
+.passport {
+  grid-row: 1/3;
+  align-self: center;
+  position: relative;
+}
+.account-layout .auth,
+.passport .mast {
+  background: var(--paper);
+  border: 3px solid var(--night);
+  padding: clamp(26px, 3vw, 42px);
+  border-radius: 32px;
+  box-shadow:
+    0 0 0 5px #cbaeff,
+    0 0 0 8px var(--night),
+    11px 16px 0 var(--night);
+  margin: 0;
+  position: relative;
+}
+.account-layout .auth::after,
+.passport .mast::after {
+  content: "✦";
+  position: absolute;
+  right: -22px;
+  top: -44px;
+  font: 94px/1 Arial;
+  color: var(--lemon);
+  -webkit-text-stroke: 3px var(--night);
+  text-shadow: 4px 5px var(--night);
+  transform: rotate(12deg);
+}
+.passport .auth h1,
+.passport .mast h1 {
+  color: var(--night);
+  font-size: clamp(40px, 4.2vw, 60px);
+  letter-spacing: -0.065em;
+}
+.passport .auth h1::after {
+  content: ".";
+  color: #8047ff;
+}
+.passport .auth .switch {
+  border: 2px solid var(--night);
+  background: #ece5ff;
+  border-radius: 16px;
+  gap: 0;
+  padding: 4px;
+  position: relative;
+  isolation: isolate;
+  flex-wrap: nowrap;
+}
+.auth .switch::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: calc(50% - 6px);
+  border: 2px solid var(--night);
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--lemon);
+  z-index: -1;
+  box-shadow: 1px 2px var(--night);
+}
+.joining .auth .switch::before {
+  translate: calc(100% + 4px) 0;
+  background: var(--mint);
+}
+.passport .auth .switch button {
+  background: none;
+  color: #514576;
+  border: 0;
+  box-shadow: none;
+  padding: 10px 4px;
+  min-width: 0;
+}
+.passport .auth .switch [aria-pressed="true"] {
+  color: var(--night);
+}
+.passport .auth form {
+  gap: 18px;
+  margin: 24px 0 18px;
+}
+.passport .auth label {
+  font-size: 15px;
+  font-weight: 750;
+}
+.passport .auth input {
+  padding: 13px 14px;
+  width: 100%;
+  font-size: 16px;
+  color: var(--night);
+}
+main[data-page="hesap"] .passport form .primary {
+  padding: 14px;
+  background: #6b3ee5;
+  color: white;
+  font-size: 17px;
+  border-radius: 14px;
+  box-shadow: 4px 4px var(--night);
+}
+.passport .auth .primary::after {
+  content: "→";
+  font-size: 22px;
+  line-height: 1;
+}
+main[data-page="hesap"] .passport form .primary:hover {
+  background: #4d29bc;
+}
+.passport .auth small {
+  color: #544e68;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.passport [data-op="logout"] {
+  margin-top: 28px;
+  border: var(--stroke);
+  font-weight: 800;
+}
+.orbit {
+  width: 100%;
+  align-self: end;
+}
+#planet {
+  width: 115%;
+  margin-left: -7.5%;
+  display: block;
+  aspect-ratio: 1.6;
+  pointer-events: none;
+}
+.cargo {
+  align-self: start;
+  min-width: 0;
+  padding: 23px 26px;
+  background: #23194e;
+  border: 2px solid #b89dff;
+  border-radius: 22px;
+  color: white;
+  box-shadow: 5px 6px #100c25;
+}
+.cargo h2 {
+  margin: 0;
+  color: white;
+  letter-spacing: -0.6px;
+}
+main[data-page="hesap"] .cargo .dark {
+  background: var(--lemon);
+  color: var(--night);
+}
+main[data-page="hesap"] .cargo .empty {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  text-align: left;
+  margin-top: 12px;
+  color: #dacdfb;
+  font-weight: 500;
+}
+.cargo article,
+.cargo .metrics {
+  color: var(--night);
+}
+.cargo:has(article) {
+  max-height: max(310px, 45svh);
+  overflow-y: auto;
+  scrollbar-color: #b89dff #23194e;
+}
+.cargo .metrics > div {
+  padding: 10px;
+}
+.cargo .metrics dd {
+  font-size: 22px;
+}
+.cargo .metrics dt {
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .passport {
+    animation: arrival 0.8s 0.1s cubic-bezier(0.17, 0.87, 0.21, 1.13) backwards;
+  }
+  .cargo {
+    animation: arrival 0.7s 0.24s cubic-bezier(0.17, 0.87, 0.21, 1.13) backwards;
+  }
+  .auth .switch::before {
+    transition:
+      translate 0.36s cubic-bezier(0.22, 1.45, 0.4, 1),
+      background 0.2s;
+  }
+  .orbit {
+    animation: fly-in 0.95s cubic-bezier(0.15, 0.8, 0.32, 1.1) backwards;
+  }
+  .passport .auth,
+  .passport h1 {
+    animation: none;
+  }
+}
+@keyframes arrival {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateZ(-440px) translateY(80px)
+      rotate(-6deg);
+  }
+}
+@keyframes fly-in {
+  from {
+    opacity: 0;
+    transform: scale(0.08) rotate(55deg);
+  }
+}
+@media (max-width: 900px) {
+  .account-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px 36px;
+  }
+  .cargo {
+    padding: 16px;
+  }
+  .cargo h2 {
+    font-size: 20px;
+  }
+  .cargo .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 760px) {
+  nav {
+    height: 64px;
+    gap: 8px;
+  }
+  .return-home,
+  #sky-motion {
+    height: 36px;
+    padding: 0 10px;
+  }
+  #sky-motion {
+    width: 36px;
+  }
+  main[data-page="hesap"] {
+    width: min(86%, 460px);
+    padding: 0 0 52px;
+    min-height: 0;
+  }
+  .account-layout {
+    grid-template-columns: 100%;
+    grid-template-rows: auto;
+    gap: 0;
+  }
+  .orbit {
+    grid-row: 1;
+    display: grid;
+    justify-items: center;
+  }
+  #planet {
+    width: min(100%, 350px);
+    margin: -12px 0 -6px;
+  }
+  .passport {
+    grid-row: 2;
+  }
+  .account-layout .auth,
+  .passport .mast {
+    padding: 22px;
+    border-radius: 24px;
+    box-shadow:
+      0 0 0 4px #cbaeff,
+      0 0 0 6px var(--night),
+      6px 10px var(--night);
+  }
+  .passport .auth h1,
+  .passport .mast h1 {
+    font-size: 36px;
+  }
+  .passport .auth .switch {
+    margin-top: 16px;
+  }
+  .passport .auth form {
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .passport .auth input {
+    padding: 9px;
+  }
+  .account-layout .auth::after,
+  .passport .mast::after {
+    font-size: 64px;
+    right: -15px;
+    top: -32px;
+  }
+  .cargo {
+    margin-top: 32px;
+  }
+}
+
+.passport .google-login {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  margin: 12px 0;
+  background: white;
+  color: var(--night);
+  border: 2px solid;
+  border-radius: 13px;
+  font-weight: 750;
+}
+.passport .google-login:hover { background: var(--lemon); }
+.passport [role=alert] { color: #9e173e; }
+.cargo .mine-download {
+  display: block;
+  width: fit-content;
+  margin-top: 8px;
+  color: #4725ad;
+  font-weight: 800;
+}
+.cargo > p { font-size: 14px; line-height: 1.5; }

@@ -28,7 +28,7 @@ async function safeUnlink(filePath) {
   } catch {}
 }
 
-export async function probeMediaInfo(filePath, ffprobeBin = 'ffprobe') {
+export async function probeMediaInfo(filePath, ffprobeBin = process.env.FFPROBE_BIN || 'ffprobe') {
   try {
     const { stdout } = await execFile(
       ffprobeBin,
@@ -73,8 +73,8 @@ export async function transcodeToWhatsAppOpus(
     startSec = 0,
     durationSec = null,
     maxDurationSec = DEFAULT_MAX_DURATION_SEC,
-    ffmpegBin = 'ffmpeg',
-    ffprobeBin = 'ffprobe',
+    ffmpegBin = process.env.FFMPEG_BIN || 'ffmpeg',
+    ffprobeBin = process.env.FFPROBE_BIN || 'ffprobe',
   } = {}
 ) {
   const info = await probeMediaInfo(inputPath, ffprobeBin);
@@ -150,8 +150,8 @@ export async function transcodeToStickerWebp(
     startSec = 0,
     fit = 'contain',
     meta = null,
-    ffmpegBin = 'ffmpeg',
-    ffprobeBin = 'ffprobe',
+    ffmpegBin = process.env.FFMPEG_BIN || 'ffmpeg',
+    ffprobeBin = process.env.FFPROBE_BIN || 'ffprobe',
   } = {}
 ) {
   const ext = path.extname(filePath).toLowerCase().replace(/^\./, '');
