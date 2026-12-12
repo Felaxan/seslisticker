@@ -1,0 +1,9 @@
+node_modules/
+auth_info/
+temp/
+archive-data/
+.env*
+/*.mp4
+/*.mov
+/*.webm
+*.log

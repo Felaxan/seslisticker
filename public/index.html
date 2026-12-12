@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WP Sesli Sticker Botu & Stüdyosu</title>
+  <style>
+    :root {
+      --bg: #0b141a;
+      --panel: #111b21;
+      --panel-2: #1a2730;
+      --panel-hover: #22323d;
+      --border: #2a3942;
+      --accent: #00a884;
+      --accent-hover: #06cf9c;
+      --accent-soft: rgba(0, 168, 132, 0.14);
+      --text: #e9edef;
+      --muted: #8696a0;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, rgba(0, 168, 132, 0.08), transparent 40%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      padding: 18px 22px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #00a884, #02735e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 6px 18px rgba(0, 168, 132, 0.28);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.28rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .badge.connected {
+      border-color: rgba(34, 197, 94, 0.4);
+      background: rgba(34, 197, 94, 0.1);
+      color: #86efac;
+    }
+
+    .badge.connected .dot {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .badge.qr .dot {
+      background: var(--warn);
+      box-shadow: 0 0 8px var(--warn);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 940px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      flex-shrink: 0;
+    }
+
+    /* QR & Bağlantı */
+    .qr-box {
+      text-align: center;
+      padding: 16px;
+      background: var(--panel-2);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .qr-box img {
+      width: 220px;
+      height: 220px;
+      border-radius: 12px;
+      background: #fff;
+      padding: 8px;
+      margin: 8px auto 12px;
+      display: block;
+    }
+
+    .qr-hint {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .connected-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 168, 132, 0.1);
+      border: 1px solid rgba(0, 168, 132, 0.35);
+      padding: 14px 16px;
+      border-radius: 12px;
+      gap: 12px;
+    }
+
+    .connected-info {
+      min-width: 0;
+    }
+
+    .connected-info strong {
+      display: block;
+      font-size: 0.95rem;
+      color: #d1fae5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .connected-info span {
+      font-size: 0.79rem;
+      color: var(--muted);
+      display: block;
+      margin-top: 2px;
+      word-break: break-all;
+    }
+
+    /* Form Elemanları */
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .row-2, .row-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Modern Switch Toggle */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 11px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.88rem;
+    }
+
+    .toggle-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #2a3942;
+      transition: 0.2s;
+      border-radius: 999px;
+    }
+
+    .slider::before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #e9edef;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--accent);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+      background-color: #041b15;
+    }
+
+    /* Dropzone (Düzeltilmiş Block/Flex Kutu + Doğrudan Native File Input Katmanı) */
+    .dropzone {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 152px;
+      border: 2px dashed #354955;
+      background: var(--panel-2);
+      border-radius: 14px;
+      padding: 22px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 16px;
+      user-select: none;
+    }
+
+    .file-overlay-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 5;
+      font-size: 0;
+    }
+
+    .file-btn-wrap {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(0, 168, 132, 0.08);
+    }
+
+    .dropzone.has-file {
+      border-style: solid;
+      border-color: rgba(0, 168, 132, 0.55);
+      background: rgba(0, 168, 132, 0.07);
+    }
+
+    .drop-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: rgba(0, 168, 132, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+
+    .dropzone .title {
+      font-weight: 700;
+      font-size: 0.96rem;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+
+    .dropzone .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .pick-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent);
+      color: #041b15;
+      font-weight: 700;
+      font-size: 0.83rem;
+      padding: 8px 16px;
+      border-radius: 999px;
+      transition: background 0.15s;
+    }
+
+    .dropzone:hover .pick-pill {
+      background: var(--accent-hover);
+    }
+
+    /* Seçilen Görsel/Video Önizleme Satırı */
+    .selected-media-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #142229;
+      border: 1px solid rgba(0, 168, 132, 0.35);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+
+    .selected-media-bar.show {
+      display: flex;
+    }
+
+    .selected-media-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .thumb-box {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      background: #0b141a;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .thumb-box video,
+    .thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .file-meta {
+      min-width: 0;
+    }
+
+    .file-meta strong {
+      display: block;
+      font-size: 0.88rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #d1fae5;
+    }
+
+    .file-meta span {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Özel Ses Dosyası Seçici */
+    .audio-picker-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .audio-picker-info {
+      font-size: 0.84rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .audio-picker-info.selected {
+      color: #86efac;
+      font-weight: 600;
+    }
+
+    .audio-picker-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Butonlar */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #041b15;
+      flex: 1;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      background: var(--panel-hover);
+    }
+
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Önizleme Alanı */
+    .preview-area {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 14px;
+      background: #0d181f;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .preview-area.active {
+      display: block;
+    }
+
+    .sticker-stage {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 12px auto 14px;
+      background: repeating-conic-gradient(#18252d 0% 25%, #121d24 0% 50%) 50% / 20px 20px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .sticker-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .sound-pill {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(0, 0, 0, 0.78);
+      color: #fff;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      backdrop-filter: blur(4px);
+    }
+
+    .meta-stats {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* Sohbet Rehberi 2x2 */
+    .tips-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .tips-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .tip-box {
+      background: var(--panel-2);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      color: #cfd7dc;
+    }
+
+    .tip-box strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 4px;
+      font-size: 0.88rem;
+    }
+
+    code {
+      background: #0b141a;
+      color: #34d399;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.82rem;
+      border: 1px solid rgba(52, 211, 153, 0.2);
+    }
+
+    /* Loglar */
+    .logs {
+      max-height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.8rem;
+    }
+
+    .log-item {
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      word-break: break-word;
+    }
+
+    .log-item.success { border-left: 3px solid #22c55e; }
+    .log-item.error { border-left: 3px solid var(--danger); }
+    .log-item.warn { border-left: 3px solid var(--warn); }
+    .log-item.info { border-left: 3px solid #38bdf8; }
+
+    .status-msg {
+      margin-top: 12px;
+      font-size: 0.86rem;
+      padding: 11px 14px;
+      border-radius: 10px;
+      display: none;
+    }
+
+    .status-msg.show { display: block; }
+    .status-msg.ok { background: rgba(34, 197, 94, 0.14); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.3); }
+    .status-msg.err { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">🔊</div>
+        <div>
+          <h1>WP Sesli Sticker Botu & Stüdyosu</h1>
+          <p>WhatsApp videolarını tek tıkla veya mesaj yanıtlayarak sesli çıkartmaya dönüştürün</p>
+        </div>
+      </div>
+      <div id="connBadge" class="badge">
+        <span class="dot"></span>
+        <span id="connText">Bağlanıyor...</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Sol Sütun -->
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span class="title-icon">📱</span>
+            <span>WhatsApp Bağlantısı</span>
+          </div>
+          <div id="authSection">
+            <div class="qr-box">
+              <p class="qr-hint">Bağlantı durumu kontrol ediliyor...</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span class="title-icon">⚙️</span>
+            <span>Otomasyon Ayarları</span>
+          </div>
+
+          <div class="toggle-row">
+            <span>Kendime attığım videoları otomatik çevir</span>
+            <label class="switch">
+              <input type="checkbox" id="chkAutoSelf" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <span>Diğer kişiler de sohbette <code>.s</code> kullanabilsin</span>
+            <label class="switch">
+              <input type="checkbox" id="chkAllowOthers" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row-2" style="margin-top: 14px;">
+            <div class="field" style="margin-bottom: 0;">
+              <span class="field-label">Sticker Paketi Adı</span>
+              <input type="text" id="inpPackName" value="Sesli Stickerlar" />
+            </div>
+            <div class="field" style="margin-bottom: 0;">
+              <span class="field-label">Yapımcı Adı</span>
+              <input type="text" id="inpPublisher" value="WP Sesli Sticker" />
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" id="btnSaveSettings" style="width: 100%;">
+              💾 Ayarları Kaydet
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span class="title-icon">📋</span>
+            <span>Canlı İşlem Geçmişi</span>
+          </div>
+          <div id="logList" class="logs">
+            <div class="log-item info">Henüz kayıt yok...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sağ Sütun -->
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span class="title-icon">🎬</span>
+            <span>Web Sesli Sticker Stüdyosu (Bilgisayardan Yükle & Gönder)</span>
+          </div>
+
+          <!-- Video / Görsel Seçme Kutusu -->
+          <div class="dropzone" id="visualDrop">
+            <input
+              type="file"
+              id="visualInput"
+              class="file-overlay-input"
+              accept="video/*,image/*,.mp4,.mov,.webm,.mkv,.avi,.gif,.png,.jpg,.jpeg,.webp"
+              title="Video veya görsel seçmek için tıklayın"
+            />
+            <div class="drop-icon">📁</div>
+            <div class="title" id="visualTitle">Video veya Görsel Yüklemek İçin Tıklayın</div>
+            <div class="sub">veya dosyayı bu kutunun içine sürükleyip bırakın (MP4, MOV, WebM, GIF, PNG, JPG)</div>
+            <span class="pick-pill">Dosya Seç</span>
+          </div>
+
+          <!-- Seçilen Dosya Bilgi Çubuğu -->
+          <div class="selected-media-bar" id="selectedMediaBar">
+            <div class="selected-media-left">
+              <div class="thumb-box" id="thumbBox">🎞️</div>
+              <div class="file-meta">
+                <strong id="selectedFileName">-</strong>
+                <span id="selectedFileSize">-</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <span class="btn-secondary btn-sm file-btn-wrap" style="cursor:pointer;">
+                Değiştir
+                <input
+                  type="file"
+                  id="visualChangeInput"
+                  class="file-overlay-input"
+                  accept="video/*,image/*,.mp4,.mov,.webm,.mkv,.avi,.gif,.png,.jpg,.jpeg,.webp"
+                  title="Başka dosya seç"
+                />
+              </span>
+              <button type="button" class="btn-danger btn-sm" id="btnClearVisual">✕</button>
+            </div>
+          </div>
+
+          <!-- İsteğe Bağlı Ses Dosyası -->
+          <div class="field">
+            <span class="field-label">🎵 İsteğe Bağlı Harici Ses Dosyası</span>
+            <div class="audio-picker-box">
+              <span class="audio-picker-info" id="audioFileInfo">
+                Boş bırakıldı (Videonun kendi orijinal sesi kullanılacak)
+              </span>
+              <div class="audio-picker-actions">
+                <span class="btn-secondary btn-sm file-btn-wrap" style="cursor:pointer;">
+                  🎵 Ses Seç
+                  <input
+                    type="file"
+                    id="audioInput"
+                    class="file-overlay-input"
+                    accept="audio/*,.mp3,.ogg,.opus,.wav,.m4a,.aac,.flac"
+                    title="Ses dosyası seç"
+                  />
+                </span>
+                <button type="button" class="btn-danger btn-sm" id="btnClearAudio" style="display:none;">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div class="field">
+              <span class="field-label">Başlangıç (saniye)</span>
+              <input type="number" id="inpStart" value="0" min="0" step="0.5" />
+            </div>
+            <div class="field">
+              <span class="field-label">Süre (sn, maks 10)</span>
+              <input type="number" id="inpDuration" placeholder="Otomatik (Maks 10)" min="0.5" max="10" step="0.5" />
+            </div>
+            <div class="field">
+              <span class="field-label">Çerçeve Modu</span>
+              <select id="selFit">
+                <option value="contain">Sığdır (Şeffaf Kenar)</option>
+                <option value="cover">1:1 Tam Kare Kırp</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <span class="field-label">Gönderilecek Sohbet</span>
+              <select id="selTarget">
+                <option value="self">Kendime Mesaj (Kendi Sohbetim)</option>
+              </select>
+            </div>
+            <div class="field">
+              <span class="field-label">veya Özel Numara (İsteğe Bağlı, örn: 05551234567)</span>
+              <input type="text" id="inpCustomPhone" placeholder="Boşsa soldaki sohbet kullanılır" />
+            </div>
+          </div>
+
+          <div class="toggle-row" style="padding: 8px 0 6px;">
+            <span>Sessiz Sticker Yap (Videonun sesini kaldır)</span>
+            <label class="switch">
+              <input type="checkbox" id="chkMute" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" id="btnPreview">🔍 Dönüştür & Önizle</button>
+            <button type="button" class="btn-primary" id="btnSend">🔊 WhatsApp'tan Sesli Sticker Gönder</button>
+          </div>
+
+          <div id="studioMsg" class="status-msg"></div>
+
+          <!-- Sonuç Önizleme -->
+          <div id="previewArea" class="preview-area">
+            <h3 style="font-size: 0.96rem; text-align: center; margin-bottom: 4px;">✨ Oluşturulan Sesli Sticker Önizlemesi</h3>
+            <p style="font-size: 0.79rem; color: var(--muted); text-align: center;">
+              Sesi dinlemek için çıkartmanın üzerine tıklayın (tıpkı WhatsApp'taki gibi!)
+            </p>
+            <div class="sticker-stage" id="stickerStage" title="Sesi çalmak için tıklayın">
+              <img id="previewImg" alt="Sticker Önizleme" />
+              <div class="sound-pill" id="soundPill">🔊 Dinle</div>
+            </div>
+            <audio id="previewAudio"></audio>
+            <div class="meta-stats" id="previewStats"></div>
+            <div class="btn-row" style="justify-content: center;">
+              <a id="dlWebp" class="btn-secondary btn-sm" style="text-decoration:none;" download="sticker.webp">⬇️ sticker.webp İndir</a>
+              <a id="dlOgg" class="btn-secondary btn-sm" style="text-decoration:none; display:none;" download="sound.ogg">⬇️ sound.ogg İndir</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sohbet İçi Komut Rehberi -->
+        <div class="card">
+          <div class="card-title">
+            <span class="title-icon">💬</span>
+            <span>WhatsApp Sohbet İçinden Nasıl Kullanılır?</span>
+          </div>
+          <div class="tips-grid">
+            <div class="tip-box">
+              <strong>1. Herhangi bir videoyu yanıtla</strong>
+              Sohbetteki bir videoyu sola kaydırıp yanıtla ve <code>.s</code> veya <code>!sticker</code> yaz. Orijinal sesiyle sesli sticker olarak gelir!
+            </div>
+            <div class="tip-box">
+              <strong>2. Kendime Mesaj'a direkt at</strong>
+              Kendi numarana (<em>Kendime Mesaj</em>) attığın videolar hiç komut yazmasan bile otomatik sesli stickera çevrilir.
+            </div>
+            <div class="tip-box">
+              <strong>3. Kırpma & Tam Kare Modu</strong>
+              Tam kare doldurmak için <code>.s kare</code>, belirli aralığı kesmek için (örn. 3. sn'den 5 sn) <code>.s 3 5</code> yazabilirsin.
+            </div>
+            <div class="tip-box">
+              <strong>4. Fotoğrafa ses ekleme</strong>
+              Sohbete bir fotoğraf at, ardından bir sesli mesajı yanıtlayıp <code>.s</code> yaz — ikisini birleştirip sesli sticker yapar!
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let lastConnectionKey = '';
+    let settingsInitialized = false;
+    let selectedVisualFile = null;
+    let selectedAudioFile = null;
+    let currentThumbUrl = null;
+
+    const connBadge = document.getElementById('connBadge');
+    const connText = document.getElementById('connText');
+    const authSection = document.getElementById('authSection');
+    const logList = document.getElementById('logList');
+    const selTarget = document.getElementById('selTarget');
+
+    const visualInput = document.getElementById('visualInput');
+    const visualChangeInput = document.getElementById('visualChangeInput');
+    const audioInput = document.getElementById('audioInput');
+    const visualDrop = document.getElementById('visualDrop');
+    const selectedMediaBar = document.getElementById('selectedMediaBar');
+    const thumbBox = document.getElementById('thumbBox');
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '0 KB';
+      if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      return (bytes / 1024).toFixed(1) + ' KB';
+    }
+
+    function setVisualFile(file) {
+      selectedVisualFile = file || null;
+      if (currentThumbUrl) {
+        URL.revokeObjectURL(currentThumbUrl);
+        currentThumbUrl = null;
+      }
+
+      if (!selectedVisualFile) {
+        visualInput.value = '';
+        visualChangeInput.value = '';
+        visualDrop.style.display = 'flex';
+        selectedMediaBar.classList.remove('show');
+        thumbBox.innerHTML = '🎞️';
+        return;
+      }
+
+      visualDrop.style.display = 'none';
+      selectedMediaBar.classList.add('show');
+      document.getElementById('selectedFileName').textContent = selectedVisualFile.name;
+      document.getElementById('selectedFileSize').textContent = formatSize(selectedVisualFile.size);
+
+      currentThumbUrl = URL.createObjectURL(selectedVisualFile);
+      if (selectedVisualFile.type.startsWith('video/')) {
+        thumbBox.innerHTML = `<video src="${currentThumbUrl}" muted playsinline preload="metadata"></video>`;
+      } else if (selectedVisualFile.type.startsWith('image/')) {
+        thumbBox.innerHTML = `<img src="${currentThumbUrl}" alt="Önizleme" />`;
+      } else {
+        thumbBox.innerHTML = '🎬';
+      }
+    }
+
+    function setAudioFile(file) {
+      selectedAudioFile = file || null;
+      const infoEl = document.getElementById('audioFileInfo');
+      const clearBtn = document.getElementById('btnClearAudio');
+
+      if (!selectedAudioFile) {
+        audioInput.value = '';
+        infoEl.textContent = 'Boş bırakıldı (Videonun kendi orijinal sesi kullanılacak)';
+        infoEl.classList.remove('selected');
+        clearBtn.style.display = 'none';
+        return;
+      }
+
+      infoEl.textContent = `🎵 ${selectedAudioFile.name} (${formatSize(selectedAudioFile.size)})`;
+      infoEl.classList.add('selected');
+      clearBtn.style.display = 'inline-flex';
+    }
+
+    // Video / Görsel seçici olayları (Native file input katmanı üzerinden)
+    document.getElementById('btnClearVisual').addEventListener('click', () => setVisualFile(null));
+
+    visualInput.addEventListener('change', () => {
+      if (visualInput.files && visualInput.files[0]) {
+        setVisualFile(visualInput.files[0]);
+      }
+    });
+
+    visualChangeInput.addEventListener('change', () => {
+      if (visualChangeInput.files && visualChangeInput.files[0]) {
+        setVisualFile(visualChangeInput.files[0]);
+      }
+    });
+
+    visualDrop.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      visualDrop.classList.add('dragover');
+    });
+    visualDrop.addEventListener('dragleave', () => visualDrop.classList.remove('dragover'));
+    visualDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      visualDrop.classList.remove('dragover');
+      if (e.dataTransfer?.files?.length) {
+        setVisualFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Ses dosyası seçici olayları
+    document.getElementById('btnClearAudio').addEventListener('click', () => setAudioFile(null));
+
+    audioInput.addEventListener('change', () => {
+      if (audioInput.files && audioInput.files[0]) {
+        setAudioFile(audioInput.files[0]);
+      }
+    });
+
+    // Sunucu Durumu
+    async function fetchState() {
+      try {
+        const res = await fetch('/api/state');
+        const state = await res.json();
+        renderState(state);
+      } catch {}
+    }
+
+    function renderState(state) {
+      connBadge.className = 'badge ' + state.status;
+      const statusMap = {
+        connected: 'WhatsApp Bağlı',
+        qr: 'QR Kod Bekleniyor',
+        connecting: 'Bağlanıyor...',
+        disconnected: 'Bağlantı Yok',
+      };
+      connText.textContent = statusMap[state.status] || state.status;
+
+      const connKey = `${state.status}|${state.qrDataUrl || ''}|${state.me?.jid || ''}`;
+      if (connKey !== lastConnectionKey) {
+        lastConnectionKey = connKey;
+        if (state.status === 'connected' && state.me) {
+          authSection.innerHTML = `
+            <div class="connected-box">
+              <div class="connected-info">
+                <strong>✅ ${escapeHtml(state.me.name)}</strong>
+                <span>${escapeHtml(state.me.jid || '')}</span>
+              </div>
+              <button type="button" class="btn-danger" onclick="resetSession()">Çıkış / Sıfırla</button>
+            </div>
+          `;
+        } else if (state.status === 'qr' && state.qrDataUrl) {
+          authSection.innerHTML = `
+            <div class="qr-box">
+              <img src="${state.qrDataUrl}" alt="WhatsApp QR Kodu" />
+              <p class="qr-hint">
+                Telefonunuzdan <strong>WhatsApp &gt; Ayarlar &gt; Bağlı Cihazlar &gt; Cihaz Bağla</strong> menüsüne girip bu QR kodu okutun.
+              </p>
+            </div>
+          `;
+        } else {
+          authSection.innerHTML = `
+            <div class="qr-box">
+              <p class="qr-hint">WhatsApp sunucusuna bağlanılıyor, QR kod birazdan görünecek...</p>
+            </div>
+          `;
+        }
+      }
+
+      if (!settingsInitialized && state.settings) {
+        settingsInitialized = true;
+        document.getElementById('chkAutoSelf').checked = state.settings.autoConvertSelfChat;
+        document.getElementById('chkAllowOthers').checked = state.settings.allowOthers;
+        document.getElementById('inpPackName').value = state.settings.packName || '';
+        document.getElementById('inpPublisher').value = state.settings.publisher || '';
+      }
+
+      const currentVal = selTarget.value;
+      const options = [{ jid: 'self', name: 'Kendime Mesaj (Kendi Sohbetim)' }];
+      for (const c of state.recentChats || []) {
+        if (state.me?.jid && c.jid === state.me.jid) continue;
+        options.push(c);
+      }
+      selTarget.innerHTML = options
+        .map((o) => `<option value="${escapeHtml(o.jid)}">${escapeHtml(o.name)}</option>`)
+        .join('');
+      if (options.some((o) => o.jid === currentVal)) {
+        selTarget.value = currentVal;
+      }
+
+      if (state.logs && state.logs.length) {
+        logList.innerHTML = state.logs
+          .map(
+            (l) =>
+              `<div class="log-item ${l.level}"><strong>[${escapeHtml(l.time)}]</strong> ${escapeHtml(l.text)}</div>`
+          )
+          .join('');
+      }
+    }
+
+    window.resetSession = async function () {
+      if (!confirm('WhatsApp oturumu sıfırlanıp yeni QR kod oluşturulsun mu?')) return;
+      await fetch('/api/logout', { method: 'POST' });
+      fetchState();
+    };
+
+    async function saveSettings() {
+      const payload = {
+        autoConvertSelfChat: document.getElementById('chkAutoSelf').checked,
+        allowOthers: document.getElementById('chkAllowOthers').checked,
+        packName: document.getElementById('inpPackName').value,
+        publisher: document.getElementById('inpPublisher').value,
+      };
+      await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    }
+
+    document.getElementById('chkAutoSelf').addEventListener('change', saveSettings);
+    document.getElementById('chkAllowOthers').addEventListener('change', saveSettings);
+    document.getElementById('btnSaveSettings').addEventListener('click', async () => {
+      await saveSettings();
+      showStudioMsg('✅ Ayarlar kaydedildi!', true);
+    });
+
+    function showStudioMsg(text, ok) {
+      const box = document.getElementById('studioMsg');
+      box.textContent = text;
+      box.className = 'status-msg show ' + (ok ? 'ok' : 'err');
+    }
+
+    async function runStudioAction(action) {
+      if (!selectedVisualFile) {
+        showStudioMsg('Lütfen önce üstteki kutudan bir video veya görsel dosyası seçin.', false);
+        return;
+      }
+
+      const btnPreview = document.getElementById('btnPreview');
+      const btnSend = document.getElementById('btnSend');
+      btnPreview.disabled = true;
+      btnSend.disabled = true;
+
+      showStudioMsg(
+        action === 'send'
+          ? '⏳ Sesli sticker oluşturuluyor ve WhatsApp üzerinden gönderiliyor...'
+          : '⏳ Sesli sticker dönüştürülüyor...',
+        true
+      );
+
+      try {
+        const fd = new FormData();
+        fd.append('visual', selectedVisualFile);
+        if (selectedAudioFile) {
+          fd.append('audio', selectedAudioFile);
+        }
+
+        fd.append('startSec', document.getElementById('inpStart').value || '0');
+        fd.append('durationSec', document.getElementById('inpDuration').value || '');
+        fd.append('fit', document.getElementById('selFit').value);
+        fd.append('mute', document.getElementById('chkMute').checked ? 'true' : 'false');
+        fd.append('packName', document.getElementById('inpPackName').value);
+        fd.append('publisher', document.getElementById('inpPublisher').value);
+        fd.append('action', action);
+
+        const customPhone = document.getElementById('inpCustomPhone').value.trim();
+        fd.append('targetJid', customPhone || selTarget.value);
+
+        const res = await fetch('/api/convert', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'İşlem başarısız');
+
+        const webpUrl = 'data:image/webp;base64,' + data.webpBase64;
+        document.getElementById('previewImg').src = webpUrl;
+        document.getElementById('dlWebp').href = webpUrl;
+
+        const audioEl = document.getElementById('previewAudio');
+        const dlOgg = document.getElementById('dlOgg');
+        const soundPill = document.getElementById('soundPill');
+
+        if (data.audioBase64) {
+          const oggUrl = 'data:audio/ogg;base64,' + data.audioBase64;
+          audioEl.src = oggUrl;
+          dlOgg.href = oggUrl;
+          dlOgg.style.display = 'inline-flex';
+          soundPill.style.display = 'flex';
+          soundPill.textContent = `🔊 ${data.audioSeconds} sn (Dinle)`;
+        } else {
+          audioEl.removeAttribute('src');
+          dlOgg.style.display = 'none';
+          soundPill.style.display = 'none';
+        }
+
+        document.getElementById('previewStats').textContent =
+          `Boyut: ${(data.webpBytes / 1024).toFixed(1)} KB WebP` +
+          (data.hasAudio
+            ? ` + ${(data.audioBytes / 1024).toFixed(1)} KB Opus Ses (${data.audioSeconds} sn)`
+            : ' (Sessiz)');
+
+        document.getElementById('previewArea').classList.add('active');
+        showStudioMsg(
+          data.sent
+            ? '✅ Sesli Sticker başarıyla WhatsApp sohbetine gönderildi!'
+            : '✅ Sesli Sticker hazır! Aşağıdan çıkartmaya tıklayarak sesini dinleyebilirsiniz.',
+          true
+        );
+        fetchState();
+      } catch (err) {
+        showStudioMsg('❌ Hata: ' + err.message, false);
+      } finally {
+        btnPreview.disabled = false;
+        btnSend.disabled = false;
+      }
+    }
+
+    document.getElementById('btnPreview').addEventListener('click', () => runStudioAction('preview'));
+    document.getElementById('btnSend').addEventListener('click', () => runStudioAction('send'));
+
+    document.getElementById('stickerStage').addEventListener('click', () => {
+      const audioEl = document.getElementById('previewAudio');
+      if (audioEl.src) {
+        audioEl.currentTime = 0;
+        audioEl.play();
+      }
+    });
+
+    fetchState();
+    setInterval(fetchState, 2500);
+  </script>
+</body>
+</html>
