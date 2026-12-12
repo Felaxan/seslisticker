@@ -3,6 +3,8 @@ import { promisify } from "node:util";
 import { readFile, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 const run = promisify(execFile);
+const FFMPEG = process.env.FFMPEG_BIN || "ffmpeg";
+const FFPROBE = process.env.FFPROBE_BIN || "ffprobe";
 const flags = [
   "-v",
   "error",
@@ -17,6 +19,7 @@ export async function convert(file, target, mode = "archive") {
   busy++;
   try {
     const bytes = await readFile(file.path);
+    if (bytes.length < 16) throw Error();
     const brand = bytes.toString("ascii", 4, 8);
     const webm =
       bytes.readUInt32BE(0) === 0x1a45dfa3 &&
@@ -24,13 +27,13 @@ export async function convert(file, target, mode = "archive") {
     if (!webm && !["ftyp", "moov", "mdat", "wide"].includes(brand))
       throw Error();
     const { stdout } = await run(
-      "ffprobe",
+      FFPROBE,
       [...flags, "-show_streams", "-show_format", "-of", "json", file.path],
       { timeout: 10000 },
     );
     const { streams, format } = JSON.parse(stdout);
     const video = streams.find(
-      (s) => s.codec_type === "video" && !s.disposition.attached_pic,
+      (s) => s.codec_type === "video" && !s.disposition?.attached_pic,
     );
     const duration = Number(format.duration);
     const limit = mode === "archive" ? 30 : 60;
@@ -74,7 +77,7 @@ export async function convert(file, target, mode = "archive") {
             "96k",
           ];
     await run(
-      "ffmpeg",
+      FFMPEG,
       [
         ...flags,
         "-xerror",
@@ -99,7 +102,7 @@ export async function convert(file, target, mode = "archive") {
     );
     if (mode === "archive")
       await run(
-        "ffmpeg",
+        FFMPEG,
         [
           "-v",
           "error",
