@@ -454,15 +454,35 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
     res.sendFile(filePath);
   });
 
+  // FFmpeg işlerini sınırlar; paylaşımlı hostingde diğer siteleri yavaşlatmamak için MEDIA_JOBS=1 kullanın.
+  const mediaJobs = Math.max(1, Number(process.env.MEDIA_JOBS) || 2);
+  const waiting = [];
+  let activeJobs = 0;
+  async function mediaSlot(task) {
+    if (activeJobs >= mediaJobs) {
+      check(waiting.length < 10, "İşleme sırası dolu. Biraz sonra tekrar deneyin.", 429);
+      await new Promise((resolve) => waiting.push(resolve)); // slot is handed over
+    } else {
+      activeJobs++;
+    }
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else activeJobs--;
+    }
+  }
+
   const preparing = new Map();
   async function prepareSticker(id, sourceHasAudio) {
     if (preparing.has(id)) return preparing.get(id);
     check(preparing.size < 2, "Sticker işleme sırası dolu. Tekrar deneyin.", 429);
-    const pending = createSoundSticker({
+    const pending = mediaSlot(() => createSoundSticker({
       filePath: path.join(root, id + ".mp4"),
       packName: "Stickerpop",
       publisher: "Stickerpop",
-    }).then(media => {
+    })).then(media => {
       check(!sourceHasAudio || media.hasAudio, "Seçilen bölümde ses işlenemedi.", 422);
       return { payload: packSticker(media), sound: Number(media.hasAudio) };
     }).catch(err => {
@@ -585,7 +605,7 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
             400,
           );
         }
-        const { duration, hash, hasAudio } = await convert(req.file, target, mode, b);
+        const { duration, hash, hasAudio } = await mediaSlot(() => convert(req.file, target, mode, b));
         if (mode !== "archive") {
           return res.download(target, (err) => {
             rmSync(target, { force: true });

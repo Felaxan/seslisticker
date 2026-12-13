@@ -14,6 +14,23 @@ Yükleme ekranında her video için sarı alanı taşıyın veya başlangıç ve
 
 **Sticker indir** düğmesi Stüdyo için bir `.stickerpop` paketi verir. `baslat.bat` ile yerel Stüdyo’yu açın, paketi görsel alanında seçin, önizleyin ve hedef sohbeti seçerek gönderin. Hazır paketlerde kesme ve harici ses seçeneklerini kapalı bırakın.
 
+### Hostinger'a yükleme
+
+Hostinger'da Node.js uygulaması olarak Node 24 seçin, giriş dosyasını `platform/start.js` yapın (`npm start` de bunu çalıştırır). Başlangıç dosyası Hostinger'ın verdiği portu dinler, FFmpeg'i npm paketinden alır ve verileri uygulama klasörünün dışında, `~/stickerpop-data` altında tutar. Bu sayede yeni yüklemelerde videolar ve veritabanı silinmez. Video işleme aynı paketteki diğer siteleri yormamak için tek seferde bir iştir (`MEDIA_JOBS`).
+
+Hostinger ortam değişkenleri:
+
+```dotenv
+SITE_URL=https://alanadiniz.com
+ADMIN_PASSWORD=<uzun rastgele parola>
+BOT_TOKEN=<en az 24 karakter rastgele anahtar>
+WHATSAPP_CHANNEL_URL=https://whatsapp.com/channel/...
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+```
+
+Google ile giriş ve kayıt için Google Cloud'daki OAuth istemcisine `https://alanadiniz.com/auth/google/callback` yönlendirme adresini ekleyin. İlk Google girişinde hesap otomatik açılır. WhatsApp botu Hostinger'da değil, bilgisayarda veya bir VPS'te `npm run bot` ile çalışır.
+
 ### WhatsApp sticker kanalı
 
 Sesli stickerlar WhatsApp'a bir kanal üzerinden ulaşır. Yönetimde bir stickerı düzenlerken **WhatsApp kanalına gönder** kutusunu işaretleyin. Bot, yayındaki işaretli stickerları kanala bir kez sesli olarak gönderir. Kullanıcı sitede **Kanalda aç ve ilet** düğmesiyle kanala gider, stickera basılı tutup **İlet**'e dokunur ya da **Favorilere ekle**'yi seçer.

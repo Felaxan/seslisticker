@@ -6,15 +6,18 @@
   "main": "src/index.js",
   "scripts": {
     "platform": "node platform/server.js",
-    "start": "node src/index.js",
+    "start": "node platform/start.js",
+    "bot": "node src/index.js",
     "test": "node --test test/*.test.js"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=24.0.0"
   },
   "dependencies": {
+    "@ffprobe-installer/ffprobe": "^2.1.2",
     "@whiskeysockets/baileys": "^7.2.0",
     "express": "^5.1.0",
+    "ffmpeg-static": "^5.3.0",
     "multer": "^2.0.0",
     "pino": "^9.6.0",
     "qrcode": "^1.5.4",
