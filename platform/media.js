@@ -155,6 +155,10 @@ export async function convert(file, target, mode = "archive", selection = {}) {
   } catch (err) {
     await rm(target, { force: true });
     if (err.status === 400) throw err;
+    // Sunucu kaydında asıl FFmpeg/FFprobe hatası görünsün; kullanıcıya genel mesaj gider.
+    if (err.message && process.env.NODE_ENV !== "test") {
+      console.error("media_convert_failed", mode, String(err.stderr || err.message).slice(0, 600));
+    }
     throw Error(
       "Video işlenemedi. MP4, MOV veya WebM biçimini ve süre sınırını kontrol edin.",
     );
