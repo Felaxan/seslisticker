@@ -487,6 +487,7 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
       return { payload: packSticker(media), sound: Number(media.hasAudio) };
     }).catch(err => {
       if (err.status) throw err;
+      if (process.env.NODE_ENV !== "test") console.error("sticker_failed", id, String(err.stderr || err.message).slice(-600));
       throw Object.assign(new Error("Sticker hazırlanamadı. Daha kısa bir bölüm seçin."), {status:422});
     }).finally(() => preparing.delete(id));
     preparing.set(id, pending);
