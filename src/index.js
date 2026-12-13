@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { WhatsAppSoundStickerBot } from './bot.js';
 import { existsSync } from 'node:fs';
 import { createWebServer } from './server.js';
-import { GroupPublisher, groupPublisherConfig } from './group-publisher.js';
+import { ChannelPublisher, channelPublisherConfig } from './channel-publisher.js';
+
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3030;
-
-if (existsSync('.env')) process.loadEnvFile('.env');
 
 async function main() {
   console.log('====================================================');
@@ -25,13 +25,13 @@ async function main() {
 
   await bot.start();
 
-  const groupConfig = groupPublisherConfig();
-  if (groupConfig) {
-    new GroupPublisher(bot, {
-      ...groupConfig,
-      stateFile: path.resolve(__dirname, '../group-posted.json'),
+  const channelConfig = channelPublisherConfig();
+  if (channelConfig) {
+    new ChannelPublisher(bot, {
+      ...channelConfig,
+      stateFile: path.resolve(__dirname, '../channel-posted.json'),
     }).start();
-    console.log(`📣 Sticker grubu yayını açık: ${groupConfig.siteUrl}`);
+    console.log(`📣 Sticker kanalı yayını açık: ${channelConfig.siteUrl}`);
   }
 }
 

@@ -14,22 +14,22 @@ Yükleme ekranında her video için sarı alanı taşıyın veya başlangıç ve
 
 **Sticker indir** düğmesi Stüdyo için bir `.stickerpop` paketi verir. `baslat.bat` ile yerel Stüdyo’yu açın, paketi görsel alanında seçin, önizleyin ve hedef sohbeti seçerek gönderin. Hazır paketlerde kesme ve harici ses seçeneklerini kapalı bırakın.
 
-### WhatsApp sticker grubu
+### WhatsApp sticker kanalı
 
-Sesli stickerlar WhatsApp'a bir grup üzerinden ulaşır. Bot, yayına giren her stickerı gruba bir kez sesli olarak gönderir. Kullanıcı sitede **WhatsApp'ta al** düğmesiyle gruba katılır, stickera dokunur ve **Favorilere ekle**'yi seçer.
+Sesli stickerlar WhatsApp'a bir kanal üzerinden ulaşır. Yönetimde bir stickerı düzenlerken **WhatsApp kanalına gönder** kutusunu işaretleyin. Bot, yayındaki işaretli stickerları kanala bir kez sesli olarak gönderir. Kullanıcı sitede **Kanalda aç ve ilet** düğmesiyle kanala gider, stickera basılı tutup **İlet**'e dokunur ya da **Favorilere ekle**'yi seçer.
 
-1. Botun bağlı olduğu numarayla bir WhatsApp grubu açın. Davet bağlantısını kopyalayın.
-2. Yönetim → Site ayarları → **WhatsApp sticker grubu** alanına `https://chat.whatsapp.com/...` bağlantısını girin. Vercel test sürümünde veritabanı geçici olduğu için bağlantıyı `WHATSAPP_GROUP_URL` ortam değişkenine girin.
+1. Botun bağlı olduğu numarayla WhatsApp'ta bir kanal oluşturun ve kanalın bağlantısını kopyalayın. Bot numarası kanalın sahibi veya yöneticisi olmalıdır.
+2. Yönetim → Site ayarları → **WhatsApp sticker kanalı** alanına `https://whatsapp.com/channel/...` bağlantısını girin. Vercel test sürümünde veritabanı geçici olduğu için bağlantıyı `WHATSAPP_CHANNEL_URL` ortam değişkenine girin.
 3. En az 24 karakterlik rastgele bir anahtar seçin. Sitenin ortamına (Vercel'de proje ayarlarına) `BOT_TOKEN` olarak girin ve yeniden dağıtın.
 4. Botu çalıştıran bilgisayarda proje kökündeki `.env` dosyasına şunları ekleyin ve `baslat.bat` ile başlatın:
 
 ```dotenv
 STICKERPOP_URL=https://stickerpop-test.vercel.app
 STICKERPOP_BOT_TOKEN=<sitedeki BOT_TOKEN ile aynı>
-STICKERPOP_GROUP=https://chat.whatsapp.com/...
+STICKERPOP_CHANNEL=https://whatsapp.com/channel/...
 ```
 
-Bot her dakika yeni stickerlara bakar. Bir turda en fazla 5 sticker gönderir ve aralarında 8 saniye bekler. Gönderilenler `group-posted.json` dosyasında tutulur, bu yüzden site veritabanı sıfırlansa da aynı sticker tekrar gönderilmez. Bot kapalıyken düğmede “Gruba ekleniyor” yazar. Bot açılınca bekleyen stickerlar gönderilir. Grup 1024 kişiyle sınırlıdır.
+Bot her dakika yeni seçilen stickerlara bakar. Bir turda en fazla 5 sticker gönderir ve aralarında 8 saniye bekler. Gönderilenler `channel-posted.json` dosyasında tutulur, bu yüzden site veritabanı sıfırlansa da aynı sticker tekrar gönderilmez. Bot kapalıyken düğmede “Kanala ekleniyor” yazar. Bot açılınca bekleyen stickerlar gönderilir. Kanalda takipçi sınırı yoktur ve takipçilerin numaraları birbirine görünmez.
 
 ### Google ile giriş
 

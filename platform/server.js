@@ -107,7 +107,7 @@ export function createPlatformApp({
   preview = false,
   google = { id: process.env.GOOGLE_CLIENT_ID, secret: process.env.GOOGLE_CLIENT_SECRET },
   botToken = process.env.BOT_TOKEN || "",
-  groupUrl = process.env.WHATSAPP_GROUP_URL || "",
+  channelUrl = process.env.WHATSAPP_CHANNEL_URL || "",
 } = {}) {
   const app = express();
   if (process.env.TRUST_PROXY) {
@@ -140,9 +140,10 @@ CREATE TABLE IF NOT EXISTS covers(uid TEXT PRIMARY KEY,theme TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sticker_assets(clip TEXT PRIMARY KEY,payload TEXT NOT NULL,sound INTEGER NOT NULL);
 CREATE TRIGGER IF NOT EXISTS delete_sticker_asset AFTER DELETE ON clips
 BEGIN DELETE FROM sticker_assets WHERE clip=OLD.id; END;
-CREATE TABLE IF NOT EXISTS group_posts(clip TEXT PRIMARY KEY,time INTEGER NOT NULL);
-CREATE TRIGGER IF NOT EXISTS delete_group_post AFTER DELETE ON clips
-BEGIN DELETE FROM group_posts WHERE clip=OLD.id; END;
+CREATE TABLE IF NOT EXISTS channel_picks(clip TEXT PRIMARY KEY,time INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS channel_posts(clip TEXT PRIMARY KEY,time INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS delete_channel_sticker AFTER DELETE ON clips
+BEGIN DELETE FROM channel_picks WHERE clip=OLD.id; DELETE FROM channel_posts WHERE clip=OLD.id; END;
 CREATE INDEX IF NOT EXISTS vote_history ON votes(uid,time DESC);
 CREATE INDEX IF NOT EXISTS match_results ON votes(a,b,winner);
 CREATE INDEX IF NOT EXISTS event_target ON events(target,kind);
@@ -158,11 +159,11 @@ CREATE INDEX IF NOT EXISTS items_clip ON items(clip);
 CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
 `);
 
-  const groupPattern = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/;
-  const defaultGroup = groupPattern.test(groupUrl) ? groupUrl : "";
+  const channelPattern = /^https:\/\/(www\.)?whatsapp\.com\/channel\/[A-Za-z0-9]+\/?$/;
+  const defaultChannel = channelPattern.test(channelUrl) ? channelUrl : "";
   const config = () => {
     const settings = JSON.parse(one("select json from settings where id=1")?.json || "{}");
-    return { ...settings, group: settings.group || defaultGroup };
+    return { ...settings, channel: settings.channel || defaultChannel };
   };
 
   const adminKey = adminPassword || randomBytes(18).toString("hex");
@@ -497,7 +498,7 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
     res.attachment(slugify(c.title) + ".stickerpop").type("application/octet-stream").send(asset.payload);
   });
 
-  // WhatsApp grup botu: yayındaki stickerları bir kez gruba gönderir.
+  // WhatsApp kanal botu: yönetimin seçtiği yayındaki stickerları kanala bir kez gönderir.
   const botDigest = botToken.length >= 24 && createHash("sha256").update(botToken).digest();
   const bot = (req) => {
     const given = req.get("authorization")?.match(/^Bearer (.+)$/)?.[1] || "";
@@ -508,9 +509,9 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
     bot(req);
     res.set("Cache-Control", "no-store");
     res.json(all(
-      `select c.id,c.title from clips c where c.status='Yayında'
-       and not exists(select 1 from group_posts where clip=c.id)
-       order by c.published limit 20`,
+      `select c.id,c.title from clips c join channel_picks p on p.clip=c.id
+       where c.status='Yayında' and not exists(select 1 from channel_posts where clip=c.id)
+       order by p.time limit 20`,
     ));
   });
   app.get("/bot/sticker/:id", async (req, res) => {
@@ -528,7 +529,7 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
   app.post("/bot/posted/:id", (req, res) => {
     bot(req);
     live(req.params.id);
-    run("insert or ignore into group_posts values(?,?)", req.params.id, Date.now());
+    run("insert or ignore into channel_posts values(?,?)", req.params.id, Date.now());
     res.json({ ok: true });
   });
 
@@ -637,7 +638,8 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
 
   const countsSql = `select c.id,c.title,c.description,c.nick,c.category,c.tags,c.duration,c.featured,c.promoted,c.published,u.name,u.verified,case when u.name is not null then u.id end creator,
 (select sound from sticker_assets where clip=c.id) hasAudio,
-exists(select 1 from group_posts where clip=c.id) inGroup,
+exists(select 1 from channel_posts where clip=c.id) inChannel,
+exists(select 1 from channel_picks where clip=c.id) channelPick,
 (select count(*) from events where target=c.id and kind='like') likes,
 (select count(*) from events where target=c.id and kind='view') views,
 (select count(*) from events where target=c.id and kind='download') downloads,
@@ -784,7 +786,9 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
         `select c.*,
         (select count(*) from events where target=c.id and kind='view') views,
         (select count(*) from events where target=c.id and kind='like') likes,
-        (select count(*) from events where target=c.id and kind='download') downloads
+        (select count(*) from events where target=c.id and kind='download') downloads,
+        exists(select 1 from channel_picks where clip=c.id) channelPick,
+        exists(select 1 from channel_posts where clip=c.id) inChannel
         from clips c order by c.created desc`,
       ),
       users: all(
@@ -1052,6 +1056,8 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
           published,
           id,
         );
+        if (b.channelPick) run("insert or ignore into channel_picks values(?,?)", id, now);
+        else run("delete from channel_picks where clip=?", id);
         log("info", "clip_moderated", { id, status: b.status, by: uid });
       } else if (op === "delete") {
         check(clip(id), "Sticker bulunamadı.", 404);
@@ -1085,18 +1091,17 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
           "categories",
           "tags",
           "channel",
-          "group",
           "ad",
           "link",
         ]) {
           settings[k] = field(b[k], 500);
         }
         check(
-          !settings.group || groupPattern.test(settings.group),
-          "Grup için https://chat.whatsapp.com/... davet bağlantısı girin.",
+          !settings.channel || channelPattern.test(settings.channel),
+          "Kanal için https://whatsapp.com/channel/... bağlantısı girin.",
           400,
         );
-        for (const k of ["channel", "link"]) {
+        for (const k of ["link"]) {
           check(
             !settings[k] || /^https:\/\//i.test(settings[k]),
             "HTTPS bağlantısı girin.",

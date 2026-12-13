@@ -262,19 +262,24 @@ function grid(items) {
 const gallery =
   '<section id="grid"></section><button id="more">Daha fazla göster</button>';
 
-// Sesli sticker'ı WhatsApp'a almak için bot stickerı gruba bir kez gönderir.
-function groupAction(c, rail = false) {
-  const url = data.settings.group;
-  if (!url) return "";
-  if (!c.inGroup) {
+// Sesli sticker WhatsApp'a kanal üzerinden gider: bot seçilen stickerı kanala bir kez gönderir.
+const channelUrl = () => data.settings.channel || "";
+const channelReady = (c) => channelUrl() && (c.inChannel || c.channelPick);
+function channelAction(c, rail = false) {
+  if (!channelReady(c)) return "";
+  if (!c.inChannel) {
     return rail
-      ? `<span class="rail-btn wa-get is-pending" aria-label="WhatsApp grubuna ekleniyor">${ico("whatsapp")}<span>Yakında</span></span>`
-      : `<span class="pill wa-get is-pending">${ico("whatsapp")} Gruba ekleniyor</span>`;
+      ? `<span class="rail-btn wa-get is-pending" aria-label="WhatsApp kanalına ekleniyor">${ico("whatsapp")}<span>Yakında</span></span>`
+      : `<span class="pill wa-get is-pending">${ico("whatsapp")} Kanala ekleniyor</span>`;
   }
   return rail
-    ? `<a class="rail-btn primary wa-get" href="${esc(url)}" target="_blank" rel="noopener" aria-label="WhatsApp'ta al">${ico("whatsapp")}<span>Al</span></a>`
-    : `<a class="primary wa-get" href="${esc(url)}" target="_blank" rel="noopener">${ico("whatsapp")} WhatsApp'ta al</a>`;
+    ? `<a class="rail-btn primary wa-get" href="${esc(channelUrl())}" target="_blank" rel="noopener" aria-label="Kanalda aç ve ilet">${ico("whatsapp")}<span>Kanal</span></a>`
+    : `<a class="primary wa-get" href="${esc(channelUrl())}" target="_blank" rel="noopener">${ico("whatsapp")} Kanalda aç ve ilet</a>`;
 }
+const channelHint = (c) =>
+  c.inChannel
+    ? "Kanalda bu sticker'a basılı tut, <b>İlet</b>'e dokun ya da <b>Favorilere ekle</b>. Sesiyle birlikte gider."
+    : "Bu sticker kısa süre içinde WhatsApp kanalına eklenecek.";
 
 function home(preset = {}) {
   const s = data.settings;
@@ -395,8 +400,8 @@ function playMobileReels(key, list) {
         <button type="button" class="sound-pill ${userUnmuted ? "is-unmuted" : ""}" data-op="sound" data-id="${c.id}">${ico(userUnmuted ? "volumeOff" : "volumeOn")}<span>${userUnmuted ? "Sessize al" : "Sesi Aç"}</span></button>
         <div class="reel-rail">
           <button type="button" class="rail-btn ${c.liked ? "is-liked" : ""}" data-op="like" data-id="${c.id}" aria-label="Beğen">${likeLabel(c)}</button>
-          ${groupAction(c, true)}
-          <a class="rail-btn ${data.settings.group ? "" : "primary"}" href="/sound/${c.id}" download aria-label="Sticker indir">${ico("download")}<span>Sticker</span></a>
+          ${channelAction(c, true)}
+          <a class="rail-btn ${c.inChannel && channelUrl() ? "" : "primary"}" href="/sound/${c.id}" download aria-label="Sticker indir">${ico("download")}<span>Sticker</span></a>
           <a class="rail-btn" href="/download/${c.id}" download aria-label="Videoyu indir">MP4</a>
           <a class="rail-btn wa-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(shareTxt)}" aria-label="Bağlantıyı WhatsApp'ta paylaş">${ico("whatsapp")}<span>Gönder</span></a>
           <button type="button" class="rail-btn" data-op="share" data-id="/sticker/${c.id}" data-text="${esc(shareTxt)}" aria-label="Paylaş">${ico("share")}<span>Paylaş</span></button>
@@ -406,7 +411,7 @@ function playMobileReels(key, list) {
           <strong>${title(c)}</strong>
           <p>${creator(c)} · <a href="/kategori/${encodeURIComponent(c.category)}">${esc(c.category)}</a></p>
           <small>${c.views} izlenme · ${c.downloads || 0} indirme</small>
-          ${data.settings.group && c.inGroup ? `<small class="reel-hint">${ico("whatsapp")} Al → gruba katıl, stickera dokun, Favorilere ekle</small>` : ""}
+          ${channelUrl() && c.inChannel ? `<small class="reel-hint">${ico("whatsapp")} Kanal → stickera basılı tut, İlet ya da Favorilere ekle</small>` : ""}
         </div>
       </div>`;
     })
@@ -481,14 +486,14 @@ function play(key) {
  ${c.description ? `<p class="player-desc">${esc(c.description)}</p>` : ""}
  <p class="player-stats"><small>${c.views} izlenme · ${c.downloads || 0} indirme</small></p>
  <div class="actions player-actions">
-  ${groupAction(c)}
-  <a class="${data.settings.group ? "pill" : "primary"}" href="/sound/${c.id}" download>${ico("download")} Sticker indir</a>
+  ${channelAction(c)}
+  <a class="${c.inChannel && channelUrl() ? "pill" : "primary"}" href="/sound/${c.id}" download>${ico("download")} Sticker indir</a>
   <a class="pill" href="/download/${c.id}" download>MP4</a>
   <button type="button" class="like-btn ${c.liked ? "is-liked" : ""}" data-op="like" data-id="${key}">${likeLabel(c)}</button>
   ${share("/sticker/" + key, shareTxt)}
   ${btn(`${ico("flag")} Bildir`, "report", key, "ghost-btn")}
  </div>
- ${data.settings.group ? `<p class="wa-hint">${c.inGroup ? "Gruba katıl, bu sticker'a dokun ve <b>Favorilere ekle</b>'yi seç. Sesiyle birlikte çıkartmalarında kalır." : "Bu sticker kısa süre içinde WhatsApp grubuna eklenecek."}</p>` : ""}
+ ${channelReady(c) ? `<p class="wa-hint">${channelHint(c)}</p>` : ""}
  <details class="player-collections"><summary>${ico("bookmark")} Koleksiyona ekle</summary><div class="collection-list">${collectionPanelHtml(key)}</div></details>`;
   modal.dataset.key = key;
   if (!modal.open) modal.showModal();
@@ -1301,14 +1306,13 @@ async function manage() {
   };
   const statuses = ["İnceleniyor", "Onaylandı", "Yayında", "Reddedildi"];
   const editor = (c) =>
-    `<details id="c${c.id}"><summary>${title(c)} · ${esc(c.status)} (${c.views || 0} izlenme · ${c.likes || 0} beğeni · ${c.downloads || 0} indirme)</summary><video src="${media(c)}" playsinline controls preload="none"></video>${form("moderate", fields(c) + `<select name="status">${options(statuses, c.status)}</select>` + input("reason", "Red nedeni", c.reason) + checkBox("featured", "Öne çıkar", c.featured) + checkBox("promoted", "Popüler listesinde üste al", c.promoted), "Kaydet", c.id)}${btn("Sil", "delete", c.id)}</details>`;
+    `<details id="c${c.id}"><summary>${title(c)} · ${esc(c.status)} (${c.views || 0} izlenme · ${c.likes || 0} beğeni · ${c.downloads || 0} indirme)</summary><video src="${media(c)}" playsinline controls preload="none"></video>${form("moderate", fields(c) + `<select name="status">${options(statuses, c.status)}</select>` + input("reason", "Red nedeni", c.reason) + checkBox("featured", "Öne çıkar", c.featured) + checkBox("promoted", "Popüler listesinde üste al", c.promoted) + checkBox("channelPick", c.inChannel ? "Kanalda paylaşıldı" : "WhatsApp kanalına gönder", c.channelPick || c.inChannel), "Kaydet", c.id)}${btn("Sil", "delete", c.id)}</details>`;
   const link = (c) => `<a href="#c${c.id}">${title(c)} ↗</a> `;
   const labels = {
     headline: "Ana sayfa başlığı",
     categories: "Kategoriler (virgülle)",
     tags: "Etiketler (virgülle)",
-    channel: "WhatsApp kanalı",
-    group: "WhatsApp sticker grubu (chat.whatsapp.com davet bağlantısı)",
+    channel: "WhatsApp sticker kanalı (whatsapp.com/channel/... bağlantısı)",
     title: "SEO başlığı",
     description: "SEO açıklaması",
     ad: "Reklam metni",
