@@ -36,10 +36,17 @@ const bundled = (name, fallback) => {
 env.FFMPEG_BIN ||= bundled("@ffmpeg-installer/ffmpeg", "ffmpeg");
 env.FFPROBE_BIN ||= bundled("@ffprobe-installer/ffprobe", "ffprobe");
 
-const { createPlatformApp } = await import(pathToFileURL(path.join(projectRoot, "platform/server.js")).href);
-const { app } = createPlatformApp();
-const port = Number(env.PORT || env.ARCHIVE_PORT || 3040);
-const host = env.HOST || (env.PORT ? "0.0.0.0" : "127.0.0.1");
-app.listen(port, host, () => {
-  console.log(`Stickerpop http://${host}:${port} · veriler: ${env.ARCHIVE_DIR}`);
-});
+// Hostinger (LiteSpeed lsnode) bu dosyayı require() ile yükler; üst düzey await kullanılamaz.
+import(pathToFileURL(path.join(projectRoot, "platform/server.js")).href)
+  .then(({ createPlatformApp }) => {
+    const { app } = createPlatformApp();
+    const port = Number(env.PORT || env.ARCHIVE_PORT || 3040);
+    const host = env.HOST || (env.PORT ? "0.0.0.0" : "127.0.0.1");
+    app.listen(port, host, () => {
+      console.log(`Stickerpop http://${host}:${port} · veriler: ${env.ARCHIVE_DIR}`);
+    });
+  })
+  .catch((err) => {
+    console.error("Stickerpop başlatılamadı:", err);
+    process.exit(1);
+  });
