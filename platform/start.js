@@ -20,11 +20,14 @@ if (!env.SECURE_COOKIE && /^https:\/\//i.test(env.SITE_URL || "")) env.SECURE_CO
 env.MEDIA_JOBS ||= "1"; // aynı paketteki diğer siteleri yormamak için
 
 // Sunucuda FFmpeg kurulu değilse npm paketiyle gelen çalıştırılabilir dosyaları kullan.
-// Hostinger npm kurulum betiklerini çalıştırmadığı için çalıştırma izni burada verilir.
+// Hostinger npm kurulum betiklerini çalıştırmaz: ffmpeg-static ikili dosyası "npm run build"
+// sırasında indirilir, çalıştırma izni de burada verilir.
 const require = createRequire(import.meta.url);
 const bundled = (name, fallback) => {
   try {
-    const bin = require(name).path;
+    const mod = require(name);
+    const bin = typeof mod === "string" ? mod : mod.path;
+    if (!existsSync(bin)) return fallback;
     try {
       chmodSync(bin, 0o755);
     } catch {}
@@ -33,7 +36,7 @@ const bundled = (name, fallback) => {
     return fallback;
   }
 };
-env.FFMPEG_BIN ||= bundled("@ffmpeg-installer/ffmpeg", "ffmpeg");
+env.FFMPEG_BIN ||= bundled("ffmpeg-static", "ffmpeg");
 env.FFPROBE_BIN ||= bundled("@ffprobe-installer/ffprobe", "ffprobe");
 
 // Hostinger (LiteSpeed lsnode) bu dosyayı require() ile yükler; üst düzey await kullanılamaz.
