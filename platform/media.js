@@ -36,7 +36,8 @@ export async function convert(file, target, mode = "archive", selection = {}) {
       (s) => s.codec_type === "video" && !s.disposition?.attached_pic,
     );
     const sourceDuration = Number(format.duration);
-    const limit = mode === "archive" ? 30 : 60;
+    // Arşivde uzun videodan en fazla 10 saniyelik bölüm seçilir; kaynak 3 dakikaya kadar olabilir.
+    const limit = mode === "archive" ? 180 : 60;
     if (
       !video ||
       !format.format_name.split(",").includes(webm ? "webm" : "mov") ||

@@ -572,7 +572,7 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
 
   const upload = multer({
     dest: root,
-    limits: { files: 1, fileSize: 32 * 1024 * 1024, fields: 8, fieldSize: 4096 },
+    limits: { files: 1, fileSize: 100 * 1024 * 1024, fields: 8, fieldSize: 4096 },
   });
 
   app.post(
@@ -1512,7 +1512,7 @@ from clips c join users u on c.owner=u.id where c.status='Yayında'`;
         ? "İşlem tamamlanamadı."
         : err.type === "entity.parse.failed" ? "Geçersiz JSON."
         : err instanceof multer.MulterError
-          ? "Dosya sınırı 32 MB."
+          ? "Dosya sınırı 100 MB."
           : err.message;
     res.status(status).json({ error: msg });
   });

@@ -1140,7 +1140,7 @@ function upload() {
       <span class="comic-mark" aria-hidden="true">${ico("upload")}</span>
       <strong>Videoları buraya bırak</strong>
       <span>Her videodan 10 saniyeye kadar bir bölüm seç.</span>
-      <p class="drop-hint">MP4, MOV veya WebM · En fazla 30 sn ve ${data.preview ? 4 : 32} MB</p>
+      <p class="drop-hint">MP4, MOV veya WebM · En fazla 3 dk ve ${data.preview ? 4 : 100} MB · 10 sn'lik bölümü sen seç</p>
       <button type="button" class="dark drop-pick" id="pick-files">${ico("plus")} Dosya seç</button>
       <input type="file" id="file-input" class="sr-file" multiple ${videoTypes}>
     </div>
@@ -1176,8 +1176,8 @@ function upload() {
 
   function add(files) {
     for (const file of files) {
-      if (file.size > 32 * 1024 ** 2 || !/\.(mp4|webm|mov)$/i.test(file.name)) {
-        toast("Boyut (32 MB) veya biçim (MP4/MOV/WebM) uygun değil.");
+      if (file.size > 100 * 1024 ** 2 || !/\.(mp4|webm|mov)$/i.test(file.name)) {
+        toast("Boyut (100 MB) veya biçim (MP4/MOV/WebM) uygun değil.");
         continue;
       }
       const sizeMb = (file.size / 1024 ** 2).toFixed(1);
@@ -1252,8 +1252,8 @@ function upload() {
       out.className = "is-loading";
       react("waiting", 0);
       try {
-        if (row.querySelector("video").duration > 30)
-          throw Error("30 saniyeyi aşan video.");
+        if (row.querySelector("video").duration > 180)
+          throw Error("3 dakikayı aşan video.");
         if (trim.disabled) throw Error("Video bilgileri yükleniyor. Biraz sonra tekrar dene.");
         row.querySelector("video").pause();
         const fields = Object.fromEntries(new FormData(row));
@@ -1444,7 +1444,7 @@ function tool() {
   };
   main.innerHTML = `<a href="/araclar">← Araçlar</a>${comicHeading(tools[id], video ? "play" : image ? "heart" : "share")}<form id="tool">
  <div class="controls">
- ${file ? `<label class="picker pick-area">${ico("upload")}<strong>Dosya seç</strong><small>${video ? "MP4, MOV, WebM · 32 MB · 60 sn" : "Görsel cihazında işlenir."}</small><input name="source" type="file" ${video ? videoTypes : 'accept="image/*"'} required></label>` : input("value", labels[id], "", "text", "required")}
+ ${file ? `<label class="picker pick-area">${ico("upload")}<strong>Dosya seç</strong><small>${video ? "MP4, MOV, WebM · 100 MB · 60 sn" : "Görsel cihazında işlenir."}</small><input name="source" type="file" ${video ? videoTypes : 'accept="image/*"'} required></label>` : input("value", labels[id], "", "text", "required")}
  ${video ? "<small>Video sunucuda işlenir ve işlem bitince silinir.</small>" : ""}
  ${id === "format" ? '<select name="format"><option>mp4</option><option>webm</option></select>' : ""}
  ${id === "resize" ? input("width", "Genişlik (px)", 800, "number", 'min="1" max="4096" required') + input("height", "Yükseklik (px)", 800, "number", 'min="1" max="4096" required') : ""}

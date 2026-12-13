@@ -6,7 +6,7 @@ Node.js 24, FFmpeg ve FFprobe kurulu olmalı. Windows'ta `arsiv.bat` dosyasını
 
 [Arşiv](http://127.0.0.1:3040) ve [yönetim paneli](http://127.0.0.1:3040/admin) yerel bilgisayarda açılır. Yönetim için başlangıçta terminalde gösterilen geçici parolayı kullanın. Sabit parola için `ADMIN_PASSWORD` ortam değişkenini ayarlayın.
 
-Videolar ve SQLite veritabanı `archive-data/` altında saklanır. Yükleme sınırı video başına 32 MB ve 30 saniyedir. Videoları yönetimde “Yayında” olarak kaydedince arşivde görünürler. Misafirler yüklemelerini aynı tarayıcıda Hesabım sayfasından izleyebilir. Battle oylaması, takip ve koleksiyon oluşturma üyelik gerektirir.
+Videolar ve SQLite veritabanı `archive-data/` altında saklanır. Yükleme sınırı video başına 100 MB ve 3 dakikadır; arşive videonun en fazla 10 saniyelik seçilen bölümü kaydedilir. Videoları yönetimde “Yayında” olarak kaydedince arşivde görünürler. Misafirler yüklemelerini aynı tarayıcıda Hesabım sayfasından izleyebilir. Battle oylaması, takip ve koleksiyon oluşturma üyelik gerektirir.
 
 ### Videodan sticker oluşturma
 
