@@ -1,6 +1,6 @@
 // Hostinger gibi barındırma ortamları için sitenin başlangıç dosyası.
 // Yerelde `npm run platform` kullanılmaya devam edilebilir.
-import { existsSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -20,16 +20,21 @@ if (!env.SECURE_COOKIE && /^https:\/\//i.test(env.SITE_URL || "")) env.SECURE_CO
 env.MEDIA_JOBS ||= "1"; // aynı paketteki diğer siteleri yormamak için
 
 // Sunucuda FFmpeg kurulu değilse npm paketiyle gelen çalıştırılabilir dosyaları kullan.
+// Hostinger npm kurulum betiklerini çalıştırmadığı için çalıştırma izni burada verilir.
 const require = createRequire(import.meta.url);
-const optional = (name) => {
+const bundled = (name, fallback) => {
   try {
-    return require(name);
+    const bin = require(name).path;
+    try {
+      chmodSync(bin, 0o755);
+    } catch {}
+    return bin;
   } catch {
-    return null;
+    return fallback;
   }
 };
-env.FFMPEG_BIN ||= optional("ffmpeg-static") || "ffmpeg";
-env.FFPROBE_BIN ||= optional("@ffprobe-installer/ffprobe")?.path || "ffprobe";
+env.FFMPEG_BIN ||= bundled("@ffmpeg-installer/ffmpeg", "ffmpeg");
+env.FFPROBE_BIN ||= bundled("@ffprobe-installer/ffprobe", "ffprobe");
 
 const { createPlatformApp } = await import(pathToFileURL(path.join(projectRoot, "platform/server.js")).href);
 const { app } = createPlatformApp();
