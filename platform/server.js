@@ -344,7 +344,9 @@ CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
   app.use(
     express.static(path.resolve("platform/web"), {
       index: false,
-      maxAge: 0,
+      // Sayfa geçişlerinde stil/betik önbellekten anında gelsin; arka planda tazelenir.
+      // Paylaşımlı hostingde uygulama uykudan uyanırken sayfa çıplak görünmesin diye.
+      setHeaders: (res) => res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=604800"),
     }),
   );
   app.get("/qr.js", (_req, res) => {
