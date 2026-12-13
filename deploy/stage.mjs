@@ -21,6 +21,7 @@ for (const file of [
   "src/webp.js",
   "src/converter.js",
   "src/sticker-package.js",
+  "src/exec.js",
 ])
   copyFileSync(file, path.join(dir, file));
 copyFileSync("deploy/handler.js", dir + "/api/index.js");

@@ -1,9 +1,8 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { runFile } from "../src/exec.js";
 import { readFile, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { DEFAULT_MAX_DURATION_SEC } from "../src/converter.js";
-const run = promisify(execFile);
+const run = runFile;
 const FFMPEG = process.env.FFMPEG_BIN || "ffmpeg";
 const FFPROBE = process.env.FFPROBE_BIN || "ffprobe";
 const flags = [

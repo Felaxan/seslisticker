@@ -1,9 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { execFile as execFileCb } from 'node:child_process';
+import { runFile } from './exec.js';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import {
   STICKER_SIDE_PX,
   buildStickerMetadata,
@@ -11,7 +10,7 @@ import {
   parseWebpInfo,
 } from './webp.js';
 
-const execFile = promisify(execFileCb);
+const execFile = runFile;
 
 export const MAX_SOUND_STICKER_WEBP_BYTES = 950_000;
 export const MAX_PLAIN_ANIMATED_WEBP_BYTES = 490_000;
